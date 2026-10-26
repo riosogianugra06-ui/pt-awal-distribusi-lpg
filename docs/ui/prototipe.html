@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipe UI/UX Sistem Distribusi Kuota Gas Elpiji</title>
+<style>
+:root{
+  --navy:#17375e; --navy2:#24527f; --head:#d9e8f6; --line:#d5dbe3; --bg:#f3f6fa; --card:#fff; --ink:#1d2733; --mute:#5b6675;
+  --ok:#1e7a3c; --okbg:#e8f5e9; --okline:#8cc593; --bad:#c0392b; --badbg:#fdecea; --badline:#e69a90; --warn:#a86400; --warnbg:#fff6d6; --warnline:#e6be5a; --soft:#eef3f9;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{min-height:100%;display:flex;flex-direction:column}
+.top{background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;flex:none}
+.top b{font-size:17px;letter-spacing:.2px}
+.top .who{font-size:14px;display:flex;gap:10px;align-items:center}
+.top a{color:#fff;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.shell{display:flex;flex:1;min-height:0}
+.side{width:224px;background:#f0f4f9;border-right:1px solid var(--line);padding:12px 10px;flex:none}
+.side button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:8px;color:#3a4657;cursor:pointer;margin-bottom:2px}
+.side button:hover{background:#e2eaf3}
+.side button.on{background:var(--head);color:var(--navy);font-weight:700}
+.main{flex:1;padding:24px 28px 48px;min-width:0;max-width:1180px}
+h1{margin:0 0 4px;font-size:23px;color:var(--navy)}
+.tags{margin:0 0 18px;display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:12px;background:var(--soft);border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:1px 9px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:#3a4657}
+input[type=text],input[type=number],input[type=password],select,textarea{border:1px solid #b9c3d0;border-radius:6px;padding:7px 10px;background:#fff;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid #5b95d3;outline-offset:1px}
+input[readonly]{background:#f1f3f6}
+.btn{border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--navy2)}
+.btn.sec{background:#fff;color:var(--navy)}
+.btn.sec:hover{background:var(--soft)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:4px 10px;font-size:13px}
+.link{background:none;border:0;color:#1d5fa8;cursor:pointer;padding:2px 4px;text-decoration:underline}
+.link.red{color:var(--bad)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 10px;border-bottom:1px solid #e4e9ef;text-align:left;white-space:nowrap}
+th{background:var(--head);color:var(--navy);font-size:13px;position:sticky;top:0;z-index:1}
+tr:last-child td{border-bottom:0}
+td.c,th.c{text-align:center}
+td.r{text-align:right}
+tr.sel td{background:#eaf2fb}
+tr.click{cursor:pointer}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}.mute{color:var(--mute)}
+.box{border:1px solid;border-radius:8px;padding:10px 14px;margin:12px 0}
+.box.ok{background:var(--okbg);border-color:var(--okline);color:var(--ok)}
+.box.bad{background:var(--badbg);border-color:var(--badline);color:var(--bad)}
+.box.warn{background:var(--warnbg);border-color:var(--warnline);color:var(--warn)}
+.box div{font-weight:600}
+.box small{display:block;font-weight:400;color:var(--mute)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.stat span{font-size:12.5px;color:var(--mute);display:block}
+.stat b{font-size:24px;color:var(--navy)}
+.stat.warnc b{color:var(--warn)}.stat.badc b{color:var(--bad)}
+.note{font-size:13px;color:var(--mute);font-style:italic;margin:10px 0}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid}
+.pill.ok{background:var(--okbg);border-color:var(--okline)}.pill.bad{background:var(--badbg);border-color:var(--badline)}.pill.warn{background:var(--warnbg);border-color:var(--warnline)}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{border:1px solid var(--line);background:#eef2f7;border-radius:6px;padding:6px 16px;cursor:pointer;color:var(--mute)}
+.tabs button.on{background:#fff;border-color:var(--navy);color:var(--navy);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.hash{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
+.steps button{counter-increment:s;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px;cursor:pointer;min-height:84px}
+.steps button:hover{border-color:var(--navy);background:var(--soft)}
+.steps button:before{content:counter(s);display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-size:12px;margin-bottom:6px;font-weight:700}
+.steps b{display:block;color:var(--navy)}
+.steps small{color:var(--mute)}
+/* login */
+.login{margin:auto;width:min(380px,92vw);background:#fff;border:1px solid var(--line);border-radius:12px;padding:26px;box-shadow:0 6px 24px rgba(23,55,94,.08)}
+.login h2{margin:0;color:var(--navy);text-align:center}
+.login p{margin:2px 0 18px;text-align:center;color:var(--mute);font-size:14px}
+.login label.f{margin-bottom:12px}
+.login .btn{width:100%;padding:10px}
+.err{background:var(--badbg);border:1px solid var(--badline);color:var(--bad);border-radius:6px;padding:6px 10px;margin-bottom:12px;font-size:14px}
+.demo{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px;font-size:13px;color:var(--mute)}
+.demo code{background:var(--soft);padding:1px 6px;border-radius:4px}
+.demo button{margin:4px 4px 0 0}
+.loginwrap{flex:1;display:flex;padding:30px 0}
+/* phone */
+.phonewrap{flex:1;display:flex;justify-content:center;padding:22px 12px}
+.phone{width:360px;max-width:100%;background:#fff;border:2px solid #1d2733;border-radius:28px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.12);align-self:flex-start}
+.phone .ph{background:var(--navy);color:#fff;text-align:center;font-weight:700;padding:16px 10px}
+.phone .pb{padding:14px}
+.phone .item{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.phone .item b{font-size:16px}
+.phone .item .btn{margin-top:6px}
+.phone .big{width:100%;padding:12px;margin-top:10px}
+.phone input[type=number]{width:100%;font-size:18px;padding:9px}
+.chk{display:flex;gap:10px;align-items:center;margin:10px 0;font-size:15px}
+.chk input{width:20px;height:20px}
+/* toast + modal */
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1d2733;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:92vw;text-align:center}
+#toast.show{opacity:1}
+dialog{border:1px solid var(--line);border-radius:10px;padding:20px;max-width:380px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.legend{display:flex;gap:16px;font-size:13px;margin:6px 0}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--navy);vertical-align:middle;margin-right:5px}
+.legend i.p{border-top:3px dashed #d98a00}
+@media(max-width:860px){
+  .shell{flex-direction:column}
+  .side{width:100%;display:flex;overflow:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+  .side button{white-space:nowrap;width:auto;margin:0}
+  .main{padding:16px 14px 40px}
+  .grid2{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .phone{border-radius:0;border-left:0;border-right:0;box-shadow:none}
+  .phonewrap{padding:0}
+  .top b{font-size:14px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"><p id="dlgMsg" style="margin-top:0"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec" id="dlgNo">Batal</button><button class="btn" id="dlgYes">Ya</button></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+
+'use strict';
+/* ===== util ===== */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.round(n).toLocaleString('id-ID');
+const fmtD = (n, d = 1) => n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+const floor5 = n => Math.floor(n / 5) * 5;
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const LIM_H = 125, LIM_B = 2900, SA_MINGGU = 18480;
+function parseTgl(s) {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec((s || '').trim());
+  if (!m) return null;
+  const d = new Date(+m[3], +m[2] - 1, +m[1]);
+  return d.getMonth() === +m[2] - 1 ? d : null;
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+function confirmBox(msg, yes) {
+  const d = $('#dlg'); $('#dlgMsg').textContent = msg;
+  $('#dlgYes').onclick = () => { d.close(); yes(); };
+  $('#dlgNo').onclick = () => d.close();
+  d.showModal();
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ===== SHA-256 + HMAC (tanpa dependensi, jalan juga di file://) ===== */
+const K256 = [], H256 = [];
+(() => { let n = 2, c = 0; while (c < 64) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) { p = false; break; } if (p) { K256.push(Math.floor((Math.cbrt(n) % 1) * 2 ** 32) >>> 0); if (c < 8) H256.push(Math.floor((Math.sqrt(n) % 1) * 2 ** 32) >>> 0); c++; } n++; } })();
+function sha256b(bytes) {
+  const l = bytes.length, buf = new Uint8Array(((l + 9 + 63) >> 6) << 6); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer); dv.setUint32(buf.length - 4, (l * 8) >>> 0); dv.setUint32(buf.length - 8, Math.floor(l * 8 / 2 ** 32));
+  let h = H256.slice(); const w = new Uint32Array(64);
+  for (let i = 0; i < buf.length; i += 64) {
+    for (let t = 0; t < 16; t++) w[t] = dv.getUint32(i + t * 4);
+    for (let t = 16; t < 64; t++) {
+      const a = w[t - 15], b = w[t - 2];
+      const s0 = (a >>> 7 | a << 25) ^ (a >>> 18 | a << 14) ^ (a >>> 3), s1 = (b >>> 17 | b << 15) ^ (b >>> 19 | b << 13) ^ (b >>> 10);
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let t = 0; t < 64; t++) {
+      const S1 = (e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7), ch = (e & f) ^ (~e & g);
+      const t1 = (hh + S1 + ch + K256[t] + w[t]) >>> 0;
+      const S0 = (a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10), mj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + mj) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h = [h[0] + a, h[1] + b, h[2] + c, h[3] + d, h[4] + e, h[5] + f, h[6] + g, h[7] + hh].map(x => x >>> 0);
+  }
+  const out = new Uint8Array(32), od = new DataView(out.buffer); h.forEach((x, i) => od.setUint32(i * 4, x)); return out;
+}
+const hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join('');
+const utf8 = s => new TextEncoder().encode(s);
+function hmac256(key, msg) {
+  let k = utf8(key); if (k.length > 64) k = sha256b(k);
+  const ip = new Uint8Array(64), op = new Uint8Array(64); ip.set(k); op.set(k);
+  for (let i = 0; i < 64; i++) { ip[i] ^= 0x36; op[i] ^= 0x5c; }
+  const m = utf8(msg), a = new Uint8Array(64 + m.length); a.set(ip); a.set(m, 64);
+  const inner = sha256b(a), b = new Uint8Array(96); b.set(op); b.set(inner, 64);
+  return hex(sha256b(b));
+}
+
+/* ===== audit log berantai ===== */
+const AUDIT_KEY = 'kunci-rahasia-demo-di-luar-basis-data';
+const audit = { rows: [], tampered: false };
+const rowInput = r => [r.no, r.waktu, r.user, r.aksi, r.lama, r.baru, r.alasan, r.prev].join('|');
+function addAudit(user, aksi, lama, baru, alasan, waktu) {
+  const prev = audit.rows.length ? audit.rows[audit.rows.length - 1].hash : '0'.repeat(64);
+  const r = { no: audit.rows.length + 1, waktu: waktu || (() => { const d = new Date(); return `${d.getDate()} ${BULAN[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })(), user, aksi, lama: String(lama), baru: String(baru), alasan: alasan || '-', prev };
+  r.hash = hmac256(AUDIT_KEY, rowInput(r)); audit.rows.push(r); return r;
+}
+function verifyChain() {
+  let prev = '0'.repeat(64);
+  for (const r of audit.rows) {
+    if (r.prev !== prev || hmac256(AUDIT_KEY, rowInput(r)) !== r.hash) return { ok: false, no: r.no };
+    prev = r.hash;
+  }
+  return { ok: true, n: audit.rows.length };
+}
+addAudit('Admin', 'Ubah kuota', 130, 125, 'Maks. 125/hari', '12 Okt 08:01');
+addAudit('Admin', 'Input SA', '-', 100, '-', '12 Okt 08:05');
+addAudit('Supir', 'Realisasi', '-', 120, '-', '12 Okt 14:20');
+addAudit('Admin', 'Pengalihan', '-', 5, 'Sisa kuota', '12 Okt 14:42');
+
+/* ===== data contoh: 116 pangkalan (nama disamarkan PKL-xxx, WA tidak diambil) ===== */
+const R = rng(20261012);
+const P = (() => {
+  const fixed = {
+    1: { area: 'A', indeks: 0.405, frek: 3, kontrak: 400 }, 2: { area: 'A', indeks: 0.573, frek: 2, kontrak: 600 },
+    3: { area: 'A', indeks: null, frek: 2, kontrak: 500 }, 4: { area: 'B', indeks: 0.986, frek: 3, kontrak: 1000 },
+    5: { area: 'B', indeks: 3.9, frek: 5, kontrak: 2700, besar: true }, 6: { area: 'C', indeks: 0.344, frek: 2, kontrak: 800 }
+  };
+  const left = [].concat(Array(27).fill('A'), Array(29).fill('B'), Array(28).fill('C'), Array(26).fill('D'));
+  for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
+  const w = Array.from({ length: 110 }, () => 0.2 + R() * 1.4), sw = w.reduce((a, b) => a + b, 0);
+  const out = [];
+  for (let n = 1; n <= 116; n++) {
+    const f = fixed[n]; let p;
+    if (f) p = { ...f };
+    else { const k = n - 7; p = { area: left[k], indeks: Math.round(w[k] / sw * 93.792 * 1000) / 1000, frek: 1 + Math.floor(R() * 5), kontrak: 300 + 100 * Math.floor(R() * 13), besar: false }; }
+    p.kode = 'PKL-' + String(n).padStart(3, '0'); p.wa = ''; p.aktif = true; p.besar = !!p.besar;
+    p.mtd = 150 + Math.floor(R() * 1900); p.hari = Math.floor(R() * 23) * 5;
+    out.push(p);
+  }
+  Object.assign(out[3], { mtd: 2880, hari: 60 }); Object.assign(out[4], { mtd: 2950, hari: 140 }); Object.assign(out[0], { mtd: 1210, hari: 25 });
+  Object.assign(out[51], { mtd: 1980, hari: 105 });   // PKL-052: contoh pengalihan aman
+  Object.assign(out[87], { mtd: 2898, hari: 123 });   // PKL-088: contoh melampaui batas
+  return out;
+})();
+const pByKode = k => P.find(p => p.kode === k);
+const SUPIR = [{ nama: 'Supir 1', username: 'supir1', armada: 'Armada 1', status: 'Aktif' }, { nama: 'Supir 2', username: 'supir2', armada: 'Armada 2', status: 'Aktif' }, { nama: 'Supir 3', username: 'supir3', armada: 'Armada 3', status: 'Aktif' }, { nama: 'Supir 4', username: 'supir4', armada: 'Armada 4', status: 'Aktif' }];
+const ARMADA = [1, 2, 3, 4].map(i => ({ nama: 'Armada ' + i, nopol: 'DD ' + (1000 + i * 111) + ' XX', kapasitas: 560, supir: 'Supir ' + i }));
+
+/* ===== state ===== */
+const MENU = {
+  admin: [['beranda', 'Beranda'], ['master', 'Data Master'], ['inputsa', 'Input SA'], ['pembagian', 'Pembagian Kuota'], ['jadwal', 'Jadwal Rute'], ['pengalihan', 'Realisasi & Pengalihan'], ['kpi', 'KPI Dashboard'], ['ses', 'Prediksi Kebutuhan']],
+  supir: [['supir', 'Jadwal Hari Ini']],
+  pemilik: [['beranda', 'Beranda'], ['kpi', 'KPI Dashboard'], ['ses', 'Prediksi Kebutuhan'], ['audit', 'Audit Log']]
+};
+const NAMA = { admin: 'Admin', supir: 'Supir', pemilik: 'Pemilik' };
+const USERS = { admin: 'admin123', supir: 'supir123', pemilik: 'pemilik123' };
+const state = {
+  user: null, route: 'login',
+  sa: { nomor: '2961957', jenis: 'SA Reguler Minggu IV Agustus 2026', dari: '01.08.2026', sampai: '31.08.2026', docTotal: 15120, saved: true,
+    rows: [['17.08.2026', 0, 'Proklamasi Kemerdekaan'], ['18.08.2026', 2800, ''], ['19.08.2026', 3360, ''], ['20.08.2026', 2800, ''], ['21.08.2026', 2800, ''], ['22.08.2026', 3360, ''], ['24.08.2026', 0, ''], ['25.08.2026', 0, 'Maulid Nabi Muhammad SAW']].map(([tgl, jml, cat]) => ({ tgl, jml, cat })) },
+  pb: null,
+  master: { tab: 'pangkalan', page: 0, q: '', area: '', edit: null, form: false },
+  jadwal: { tgl: '12 Okt 2026', armada: 'Armada 1', supir: '', rows: [['PKL-001', 'Area A', 100, 'Terkirim'], ['PKL-002', 'Area A', 125, 'Terkirim'], ['PKL-007', 'Area A', 90, 'Gagal'], ['PKL-011', 'Area A', 110, 'Menunggu']].map(([kode, area, kuota, wa]) => ({ kode, area, kuota, wa })), saved: false },
+  sup: { view: 'list', sel: null, items: [{ kode: 'PKL-001', kuota: 100, done: true, terkirim: 100 }, { kode: 'PKL-002', kuota: 125 }, { kode: 'PKL-007', kuota: 90 }, { kode: 'PKL-011', kuota: 110 }] },
+  sisa: [{ kode: 'PKL-002', area: 'Area A', kuota: 125, terkirim: 120, sisa: 5 }, { kode: 'PKL-021', area: 'Area B', kuota: 100, terkirim: 92, sisa: 8 }, { kode: 'PKL-035', area: 'Area C', kuota: 110, terkirim: 110, sisa: 0 }],
+  pg: { sel: 'PKL-002', tujuan: 'PKL-052', jumlah: 5, alasan: '' }, riwayat: [],
+  kpi: { area: '' }, ses: { kode: 'PKL-002', alpha: '0,3', n: 6, grid: null },
+  auditFilter: ''
+};
+/* ===== shell ===== */
+const TAGS = {
+  beranda: [], master: ['UC-02', 'FR-02'], inputsa: ['UC-03', 'FR-03'], pembagian: ['UC-04', 'FR-03', 'NFR-04'], jadwal: ['UC-04', 'FR-04'],
+  supir: ['UC-06', 'UC-07', 'FR-05', 'FR-06'], pengalihan: ['UC-05', 'FR-07'], kpi: ['UC-08', 'FR-08'], ses: ['UC-09', 'FR-08'], audit: ['NFR-01']
+};
+const TITLE = { beranda: 'Beranda', master: 'Data Master', inputsa: 'Input SA (Surat Alokasi)', pembagian: 'Pembagian Kuota ke Pangkalan', jadwal: 'Penjadwalan Rute Harian', supir: 'Jadwal Hari Ini', pengalihan: 'Realisasi dan Pengalihan Sisa Kuota', kpi: 'KPI Dashboard Distribusi', ses: 'Prediksi Kebutuhan Kuota (SES)', audit: 'Audit Log Perubahan Data' };
+const SCREENS = {};
+function go(r) { state.route = r; render(); window.scrollTo(0, 0); }
+function render() {
+  const app = $('#app');
+  if (!state.user) { app.innerHTML = loginHTML(); bindLogin(); return; }
+  const menu = MENU[state.user];
+  if (!menu.some(m => m[0] === state.route)) state.route = menu[0][0];   // RBAC: layar di luar peran tidak dapat dibuka
+  const side = state.user === 'supir' ? '' : `<nav class="side" aria-label="Menu">${menu.map(([k, l]) => `<button data-go="${k}" class="${k === state.route ? 'on' : ''}">${l}</button>`).join('')}</nav>`;
+  const tags = (TAGS[state.route] || []).map(t => `<span class="tag">${t}</span>`).join('');
+  app.innerHTML = `<header class="top"><b>Sistem Distribusi Kuota Gas Elpiji</b><span class="who">${NAMA[state.user]} <span aria-hidden="true">|</span> <a id="out" role="button" tabindex="0">Keluar</a></span></header>
+  <div class="shell">${side}<main class="${state.user === 'supir' ? 'phonewrap' : 'main'}" id="main">${state.user === 'supir' ? '' : `<h1>${TITLE[state.route]}</h1><div class="tags">${tags}</div>`}<div id="screen"></div></main></div>`;
+  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $('#out').onclick = () => { state.user = null; state.route = 'login'; render(); };
+  $('#out').onkeydown = e => { if (e.key === 'Enter') $('#out').click(); };
+  SCREENS[state.route]($('#screen'));
+}
+
+/* ===== login ===== */
+function loginHTML(err) {
+  return `<header class="top"><b>Sistem Distribusi Kuota Gas Elpiji</b></header>
+  <div class="loginwrap"><div class="login" id="lf" role="form" aria-label="Form login"><h2>Masuk ke Sistem</h2><p>PT. Awal Sejahtera Mandiri</p>
+  ${err ? '<div class="err" role="alert">Username atau kata sandi salah.</div>' : ''}
+  <label class="f">Username<input type="text" id="lu" required autofocus></label>
+  <label class="f">Kata sandi<input type="password" id="lp" required></label>
+  <button class="btn" type="button" id="lgo">Masuk</button>
+  <div class="demo">Akses menu mengikuti peran: Admin, Supir, Pemilik.<br><b>Akun demo prototipe</b> (klik untuk mengisi):<br>
+  <button type="button" class="btn sec sm" data-u="admin">Admin</button><button type="button" class="btn sec sm" data-u="supir">Supir</button><button type="button" class="btn sec sm" data-u="pemilik">Pemilik</button></div></div></div>`;
+}
+function bindLogin() {
+  $$('[data-u]').forEach(b => b.onclick = () => { $('#lu').value = b.dataset.u; $('#lp').value = USERS[b.dataset.u]; });
+  const doLogin = () => {
+    const u = $('#lu').value.trim().toLowerCase(), p = $('#lp').value;
+    if (USERS[u] && USERS[u] === p) { state.user = u; state.route = MENU[u][0][0]; render(); }
+    else { $('#app').innerHTML = loginHTML(true); bindLogin(); }
+  };
+  $('#lgo').onclick = doLogin;
+  ['#lu', '#lp'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } }));
+}
+
+/* ===== beranda ===== */
+SCREENS.beranda = el => {
+  if (state.user === 'pemilik') {
+    el.innerHTML = `<div class="cards"><div class="stat"><span>Realisasi hari ini</span><b>3.180</b></div><div class="stat"><span>Sisa kuota</span><b>70</b></div><div class="stat"><span>Pangkalan melampaui batas standar</span><b>1</b></div><div class="stat"><span>Catatan audit log</span><b>${audit.rows.length}</b></div></div>
+    <div class="steps"><button data-g="kpi"><b>KPI Dashboard</b><small>Rasio ambil, hari penuh, indeks, status batas.</small></button><button data-g="ses"><b>Prediksi Kebutuhan</b><small>SES dan MAPE sebagai referensi.</small></button><button data-g="audit"><b>Audit Log</b><small>Telusuri perubahan dan verifikasi rantai.</small></button></div>`;
+  } else {
+    const info = state.pb ? '' : '';
+    el.innerHTML = `<p class="mute" style="margin-top:0">Alur kerja harian Admin mengikuti flowmap usulan. Klik langkah untuk membuka layarnya.</p>
+    <div class="steps">
+    <button data-g="inputsa"><b>Input SA</b><small>Masukkan SA mingguan per tanggal dan cocokkan total.</small></button>
+    <button data-g="pembagian"><b>Pembagian Kuota</b><small>Centang pangkalan peminta, tinjau usulan RBR.</small></button>
+    <button data-g="jadwal"><b>Jadwal Rute</b><small>Atur urutan dan kirim notifikasi WhatsApp.</small></button>
+    <button data-g="supir_demo"><b>Supir Konfirmasi</b><small>Supir melaporkan realisasi di ponsel (lihat sebagai Supir).</small></button>
+    <button data-g="pengalihan"><b>Pengalihan Sisa</b><small>Alihkan sisa kuota dengan pemeriksaan batas.</small></button>
+    <button data-g="kpi"><b>KPI &amp; Prediksi</b><small>Pantau kinerja dan indeks pangkalan.</small></button></div>
+    <p class="note">Data Master (116 pangkalan, 4 area) dikelola dari menu Data Master. Perubahan data tersimpan di memori selama halaman terbuka.</p>`;
+  }
+  $$('[data-g]', el).forEach(b => b.onclick = () => {
+    if (b.dataset.g === 'supir_demo') { toast('Keluar lalu masuk sebagai Supir untuk melihat tampilan ponsel.'); return; }
+    go(b.dataset.g);
+  });
+};
+
+/* ===== data master ===== */
+const MCFG = {
+  pangkalan: { label: 'Pangkalan', data: () => P, cols: [['kode', 'Kode'], ['area', 'Area'], ['indeks', 'Indeks'], ['frek', 'Frek./mgg'], ['kontrak', 'Kontrak/bln'], ['besar', 'Besar'], ['aktif', 'Status']], key: 'kode' },
+  supir: { label: 'Supir', data: () => SUPIR, cols: [['nama', 'Nama'], ['username', 'Username'], ['armada', 'Armada'], ['status', 'Status']], key: 'nama' },
+  armada: { label: 'Armada', data: () => ARMADA, cols: [['nama', 'Nama'], ['nopol', 'No. polisi'], ['kapasitas', 'Kapasitas'], ['supir', 'Supir']], key: 'nama' }
+};
+function cellVal(tab, r, k) {
+  if (tab !== 'pangkalan') return esc(r[k]);
+  if (k === 'indeks') return r.indeks == null ? '<span class="warn">kosong</span>' : fmtD(r.indeks, 3).replace(/,?0+$/, m => m === ',' ? '' : m) + '%';
+  if (k === 'kontrak') return fmt(r.kontrak);
+  if (k === 'besar') return r.besar ? '<span class="warn" title="Pangkalan besar: dikecualikan dari batas">✓</span>' : '';
+  if (k === 'aktif') return r.aktif ? 'Aktif' : 'Nonaktif';
+  return esc(r[k]);
+}
+SCREENS.master = el => {
+  const m = state.master, cfg = MCFG[m.tab];
+  let data = cfg.data();
+  if (m.tab === 'pangkalan') data = data.filter(p => (!m.area || p.area === m.area) && (!m.q || p.kode.toLowerCase().includes(m.q.toLowerCase())));
+  const per = 10, pages = Math.max(1, Math.ceil(data.length / per)); if (m.page >= pages) m.page = pages - 1;
+  const slice = data.slice(m.page * per, m.page * per + per);
+  const e = m.edit, ed = e != null ? cfg.data().find(r => r[cfg.key] === e) : null;
+  el.innerHTML = `<div class="tabs" role="tablist">${Object.entries(MCFG).map(([k, c]) => `<button role="tab" data-tab="${k}" class="${k === m.tab ? 'on' : ''}">${c.label}</button>`).join('')}</div>
+  <div class="row">${m.tab === 'pangkalan' ? `<label class="f">Cari<input type="text" id="mq" placeholder="Cari pangkalan" value="${esc(m.q)}"></label>
+  <label class="f">Area<select id="ma"><option value="">Semua area</option>${'ABCD'.split('').map(a => `<option ${m.area === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>` : ''}
+  <button class="btn" id="madd">+ Tambah</button></div>
+  <div class="tw"><table><thead><tr>${cfg.cols.map(([, l]) => `<th>${l}</th>`).join('')}<th>Aksi</th></tr></thead><tbody>
+  ${slice.map(r => `<tr>${cfg.cols.map(([k]) => `<td class="${['frek', 'kontrak', 'kapasitas'].includes(k) ? 'r' : ''}">${cellVal(m.tab, r, k)}</td>`).join('')}<td><button class="link" data-ed="${esc(r[cfg.key])}">Ubah</button><button class="link red" data-del="${esc(r[cfg.key])}">Hapus</button></td></tr>`).join('') || `<tr><td colspan="9" class="mute">Tidak ada data.</td></tr>`}</tbody></table></div>
+  <div class="row" style="margin-top:10px;align-items:center"><button class="btn sec sm" id="mprev" ${m.page === 0 ? 'disabled' : ''}>‹ Sebelumnya</button><span class="mute">Halaman ${m.page + 1} dari ${pages} · ${data.length} data</span><button class="btn sec sm" id="mnext" ${m.page >= pages - 1 ? 'disabled' : ''}>Berikutnya ›</button></div>
+  ${m.tab === 'pangkalan' ? '<p class="note">116 pangkalan di 4 area (A 30, B 31, C 29, D 26). Nama pangkalan disamarkan menjadi kode PKL-xxx; nomor WhatsApp tidak diambil (gunakan nomor uji tim).</p>' : ''}
+  ${m.form ? formHTML(m.tab, ed) : ''}`;
+  $$('[data-tab]', el).forEach(b => b.onclick = () => { m.tab = b.dataset.tab; m.page = 0; m.edit = null; m.form = false; render(); });
+  if ($('#mq')) { $('#mq').oninput = e2 => { m.q = e2.target.value; m.page = 0; const pos = e2.target.selectionStart; SCREENS.master(el); const q = $('#mq'); q.focus(); q.setSelectionRange(pos, pos); }; $('#ma').onchange = e2 => { m.area = e2.target.value; m.page = 0; SCREENS.master(el); }; }
+  $('#madd').onclick = () => { m.edit = null; m.form = true; SCREENS.master(el); $('#mf')?.scrollIntoView({ block: 'center' }); };
+  $('#mprev').onclick = () => { m.page--; SCREENS.master(el); }; $('#mnext').onclick = () => { m.page++; SCREENS.master(el); };
+  $$('[data-ed]', el).forEach(b => b.onclick = () => { m.edit = b.dataset.ed; m.form = true; SCREENS.master(el); $('#mf').scrollIntoView({ block: 'center' }); });
+  $$('[data-del]', el).forEach(b => b.onclick = () => confirmBox(`Hapus ${b.dataset.del}?`, () => {
+    const arr = cfg.data(), i = arr.findIndex(r => r[cfg.key] === b.dataset.del); if (i >= 0) arr.splice(i, 1);
+    toast(`${b.dataset.del} dihapus.`); SCREENS.master(el);
+  }));
+  if (m.form) bindForm(el, ed);
+};
+function formHTML(tab, ed) {
+  const v = k => esc(ed ? (ed[k] ?? '') : '');
+  let f = '';
+  if (tab === 'pangkalan') f = `<label class="f">Kode pangkalan<input type="text" id="f_kode" value="${ed ? v('kode') : 'PKL-' + String(P.length + 1).padStart(3, '0')}" ${ed ? 'readonly' : ''}></label>
+    <label class="f">Area<select id="f_area">${'ABCD'.split('').map(a => `<option ${ed && ed.area === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+    <label class="f">Nomor WhatsApp (nomor uji)<input type="text" id="f_wa" placeholder="08xx-xxxx-xxxx" value="${v('wa')}"></label>
+    <label class="f">Kontrak bulanan<input type="number" id="f_kontrak" min="0" value="${ed ? ed.kontrak : 800}"></label>
+    <label class="f">Indeks (%)<input type="text" id="f_indeks" placeholder="kosong = diisi manual" value="${ed && ed.indeks != null ? String(ed.indeks).replace('.', ',') : ''}"></label>
+    <label class="f">Frekuensi/minggu<select id="f_frek">${[1, 2, 3, 4, 5].map(a => `<option ${ed && ed.frek === a ? 'selected' : (!ed && a === 2 ? 'selected' : '')}>${a}</option>`).join('')}</select></label>
+    <label class="chk" style="margin:0 0 6px"><input type="checkbox" id="f_besar" ${ed && ed.besar ? 'checked' : ''}><span>Pangkalan besar (kebijakan khusus perusahaan; dikecualikan dari batas 125/hari dan 2.900/bulan)</span></label>`;
+  else if (tab === 'supir') f = `<label class="f">Nama<input type="text" id="f_nama" value="${v('nama')}"></label><label class="f">Username<input type="text" id="f_username" value="${v('username')}"></label>
+    <label class="f">Armada<select id="f_armada">${ARMADA.map(a => `<option ${ed && ed.armada === a.nama ? 'selected' : ''}>${a.nama}</option>`).join('')}</select></label>`;
+  else f = `<label class="f">Nama<input type="text" id="f_nama" value="${v('nama')}"></label><label class="f">No. polisi<input type="text" id="f_nopol" value="${v('nopol')}"></label>
+    <label class="f">Kapasitas (tabung)<input type="number" id="f_kapasitas" value="${ed ? ed.kapasitas : 560}"></label>
+    <label class="f">Supir<select id="f_supir">${SUPIR.map(a => `<option ${ed && ed.supir === a.nama ? 'selected' : ''}>${a.nama}</option>`).join('')}</select></label>`;
+  return `<div class="card" id="mf" style="margin-top:14px"><b style="color:var(--navy)">${ed ? 'Ubah' : 'Tambah'} ${MCFG[tab].label}</b><div class="row" style="margin-top:12px">${f}</div><div id="fmsg"></div><div class="row"><button class="btn" id="fsave">Simpan</button><button class="btn sec" id="fcancel">Batal</button></div></div>`;
+}
+function bindForm(el, ed) {
+  const m = state.master, tab = m.tab, cfg = MCFG[tab];
+  $('#fcancel').onclick = () => { m.form = false; m.edit = null; SCREENS.master(el); };
+  $('#fsave').onclick = () => {
+    const bad = t => { $('#fmsg').innerHTML = `<div class="err" role="alert">${t}</div>`; };
+    if (tab === 'pangkalan') {
+      const kode = $('#f_kode').value.trim().toUpperCase(), wa = $('#f_wa').value.trim(), ik = $('#f_indeks').value.trim().replace(',', '.');
+      if (!/^PKL-\d{3}$/.test(kode)) return bad('Kode harus berformat PKL-xxx (contoh PKL-117).');
+      if (!ed && pByKode(kode)) return bad('Kode pangkalan sudah dipakai.');
+      if (wa && !/^08\d{2}-?\d{4}-?\d{3,5}$/.test(wa)) return bad('Format nomor WhatsApp: 08xx-xxxx-xxxx.');
+      if (ik && (isNaN(+ik) || +ik < 0 || +ik > 100)) return bad('Indeks harus berupa angka 0 sampai 100 (persen).');
+      const rec = { kode, area: $('#f_area').value, wa, kontrak: +$('#f_kontrak').value || 0, indeks: ik === '' ? null : +ik, frek: +$('#f_frek').value, besar: $('#f_besar').checked, aktif: true, mtd: ed ? ed.mtd : 0, hari: ed ? ed.hari : 0 };
+      if (ed) Object.assign(ed, rec); else P.push(rec);
+      if (ed && ed.besar !== undefined) { /* perubahan penanda tercatat */ }
+      addAudit('Admin', ed ? 'Ubah master' : 'Tambah master', '-', kode, rec.besar ? 'Penanda pangkalan besar aktif' : '-');
+    } else if (tab === 'supir') {
+      const nama = $('#f_nama').value.trim(); if (!nama) return bad('Nama wajib diisi.');
+      const rec = { nama, username: $('#f_username').value.trim() || nama.toLowerCase().replace(/\s/g, ''), armada: $('#f_armada').value, status: 'Aktif' };
+      if (ed) Object.assign(ed, rec); else SUPIR.push(rec);
+    } else {
+      const nama = $('#f_nama').value.trim(); if (!nama) return bad('Nama wajib diisi.');
+      const rec = { nama, nopol: $('#f_nopol').value.trim(), kapasitas: +$('#f_kapasitas').value || 0, supir: $('#f_supir').value };
+      if (ed) Object.assign(ed, rec); else ARMADA.push(rec);
+    }
+    m.form = false; m.edit = null; toast('Data tersimpan.'); SCREENS.master(el);
+  };
+}
+
+/* ===== input SA ===== */
+SCREENS.inputsa = el => {
+  const sa = state.sa;
+  const sum = sa.rows.reduce((a, r) => a + (+r.jml || 0), 0);
+  const issues = [];
+  sa.rows.forEach((r, i) => { const d = parseTgl(r.tgl); if (!d) issues.push(`Baris ${i + 1}: tanggal harus berformat dd.mm.yyyy.`); else if (d.getDay() === 0) issues.push(`Baris ${i + 1}: tanggal Minggu tidak tercantum pada SA.`); if (!(r.jml >= 0)) issues.push(`Baris ${i + 1}: jumlah tidak valid.`); });
+  const match = sum === +sa.docTotal;
+  el.innerHTML = `<div class="row"><label class="f">Nomor SA<input type="text" id="s_no" value="${esc(sa.nomor)}" size="12"></label>
+  <label class="f">Jenis SA<input type="text" id="s_jenis" value="${esc(sa.jenis)}" size="32"></label>
+  <label class="f">Berlaku dari<input type="text" id="s_dari" value="${esc(sa.dari)}" size="11"></label>
+  <label class="f">Berlaku sampai<input type="text" id="s_sampai" value="${esc(sa.sampai)}" size="11"></label></div>
+  <div class="tw"><table><thead><tr><th class="c">No</th><th>Tanggal</th><th>Hari</th><th>Jumlah (tabung)</th><th>Catatan</th><th></th></tr></thead><tbody>
+  ${sa.rows.map((r, i) => { const d = parseTgl(r.tgl); return `<tr><td class="c">${i + 1}</td><td><input type="text" data-i="${i}" data-k="tgl" value="${esc(r.tgl)}" size="10"></td><td class="${d && d.getDay() === 0 ? 'bad' : ''}">${d ? HARI[d.getDay()] : '-'}</td><td><input type="number" min="0" step="10" data-i="${i}" data-k="jml" value="${r.jml}" style="width:110px;text-align:right"></td><td><input type="text" data-i="${i}" data-k="cat" value="${esc(r.cat)}" size="28" style="${r.cat ? 'color:var(--bad);font-weight:600' : ''}"></td><td><button class="link red" data-rm="${i}">Hapus</button></td></tr>`; }).join('')}</tbody></table></div>
+  <div class="row" style="margin-top:14px"><div><span class="mute" style="font-size:13px">Total dihitung sistem</span><br><b style="font-size:20px;color:var(--navy)">${fmt(sum)} tabung</b></div>
+  <label class="f">Total pada dokumen SA<input type="number" id="s_doc" value="${sa.docTotal}" style="width:130px"></label></div>
+  <div class="box ${match ? 'ok' : 'bad'}" role="status"><div>${match ? '✓ Total cocok dengan dokumen SA' : `✗ Total tidak cocok: selisih ${fmt(Math.abs(sum - sa.docTotal))} tabung. SA tidak dapat disimpan.`}</div></div>
+  ${issues.length ? `<div class="box warn">${issues.map(t => `<div>${esc(t)}</div>`).join('')}</div>` : ''}
+  <div class="row"><button class="btn sec" id="s_add">+ Tambah Baris</button><button class="btn sec" id="s_save" ${match && !issues.length ? '' : 'disabled'}>Simpan SA</button><button class="btn" id="s_next" ${sa.saved && match && !issues.length ? '' : 'disabled'}>Lanjut: Bagi Kuota</button></div>
+  <p class="note">Jumlah pada SA adalah total untuk agen per tanggal, bukan per pangkalan. SA terbit mingguan, tidak direvisi (hanya ditambah). Tanggal Minggu tidak tercantum pada SA; hari libur mengikuti angka pada SA (0).</p>
+  <p class="note">Coba ubah satu jumlah: total tidak cocok sehingga tombol Simpan SA nonaktif.</p>`;
+  const refresh = (focusSel) => { SCREENS.inputsa(el); if (focusSel) { const n = $(focusSel); if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) { } } } };
+  ['no', 'jenis', 'dari', 'sampai'].forEach(k => { $('#s_' + k).oninput = e => { sa[{ no: 'nomor' }[k] || k] = e.target.value; sa.saved = false; }; });
+  $('#s_doc').onchange = e => { sa.docTotal = +e.target.value || 0; sa.saved = false; refresh(); };
+  $$('[data-k]', el).forEach(inp => inp.onchange = () => { const r = sa.rows[+inp.dataset.i]; r[inp.dataset.k] = inp.dataset.k === 'jml' ? (+inp.value || 0) : inp.value; sa.saved = false; refresh(); });
+  $$('[data-rm]', el).forEach(b => b.onclick = () => { sa.rows.splice(+b.dataset.rm, 1); sa.saved = false; refresh(); });
+  $('#s_add').onclick = () => { sa.rows.push({ tgl: '', jml: 0, cat: '' }); sa.saved = false; refresh(); };
+  $('#s_save').onclick = () => { sa.saved = true; state.pb = null; addAudit('Admin', 'Input SA', '-', sum, `SA ${sa.nomor}`); toast('SA tersimpan dan dicatat pada audit log.'); refresh(); };
+  $('#s_next').onclick = () => go('pembagian');
+};
+/* ===== pembagian kuota (RBR) ===== */
+function jatah(p) { return p.indeks == null ? null : Math.round(p.indeks / 100 * SA_MINGGU); }
+function calcKuota(p, checked, manual, saTgl) {
+  if (!checked) return { awal: null, akhir: 0, note: 'Tidak menerima', cls: 'bad' };
+  if (saTgl === 0) return { awal: 0, akhir: 0, note: 'SA tanggal ini = 0 (libur)', cls: 'bad' };
+  let awal;
+  if (manual != null) awal = manual;
+  else if (p.indeks == null) return { awal: null, akhir: 0, note: 'Indeks kosong: isi usulan manual', cls: 'warn' };
+  else awal = floor5(jatah(p) / p.frek);
+  if (p.besar) {
+    const lewat = awal > LIM_H || p.mtd + awal > LIM_B;
+    return { awal, akhir: awal, note: lewat ? 'Besar: melampaui batas standar' : 'Besar: tidak dipotong', cls: lewat ? 'warn' : 'ok', lewat };
+  }
+  const a = Math.min(awal, LIM_H), sisaB = Math.max(0, LIM_B - p.mtd), b = Math.min(a, sisaB);
+  if (b < a) return { awal, akhir: b, note: `Sisa jatah bulan ${fmt(sisaB)}`, cls: 'warn' };
+  if (awal > LIM_H) return { awal, akhir: a, note: `Dipotong batas ${LIM_H}/hari`, cls: 'warn' };
+  return { awal, akhir: b, note: manual != null ? 'Diubah admin' : 'Sesuai usulan', cls: 'ok' };
+}
+function saOf(tgl) { const r = state.sa.rows.find(r => r.tgl === tgl); return r ? +r.jml : 0; }
+function defaultSel(tgl) {
+  const sa = saOf(tgl), sel = new Set(); if (!sa) return sel;
+  const order = ['PKL-001', 'PKL-002', 'PKL-004', 'PKL-005'].concat(P.filter(p => !['PKL-001', 'PKL-002', 'PKL-003', 'PKL-004', 'PKL-005'].includes(p.kode)).map(p => p.kode).sort((a, b) => ((a.charCodeAt(5) * 7 + a.charCodeAt(6) * 3 + a.charCodeAt(4)) % 13) - ((b.charCodeAt(5) * 7 + b.charCodeAt(6) * 3 + b.charCodeAt(4)) % 13)));
+  let tot = 0;
+  for (const k of order) { const p = pByKode(k), c = calcKuota(p, true, null, sa); if (tot + c.akhir <= sa) { sel.add(k); tot += c.akhir; } }
+  return sel;
+}
+SCREENS.pembagian = el => {
+  const dates = state.sa.rows.filter(r => parseTgl(r.tgl)).map(r => r.tgl);
+  if (!dates.length) { el.innerHTML = '<div class="box warn"><div>Belum ada SA tersimpan. Input SA terlebih dahulu.</div></div><button class="btn" id="gsa">Ke Input SA</button>'; $('#gsa').onclick = () => go('inputsa'); return; }
+  if (!state.pb || !dates.includes(state.pb.tgl)) { const tgl = dates.includes('19.08.2026') ? '19.08.2026' : dates[0]; state.pb = { tgl, sel: defaultSel(tgl), manual: {}, area: '', q: '', msg: null }; }
+  const pb = state.pb;
+  el.innerHTML = `<div class="row"><label class="f">Tanggal SA<select id="pb_tgl">${dates.map(t => { const d = parseTgl(t); return `<option value="${t}" ${t === pb.tgl ? 'selected' : ''}>${t} · ${HARI[d.getDay()]}</option>`; }).join('')}</select></label>
+  <div class="cards" id="pb_cards" style="flex:1;margin:0"></div></div>
+  <div class="row"><button class="btn sec sm" id="pb_all">Pilih semua</button><button class="btn sec sm" id="pb_none">Kosongkan</button>
+  <select id="pb_area" aria-label="Filter area"><option value="">Semua area</option>${'ABCD'.split('').map(a => `<option ${pb.area === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
+  <input type="text" id="pb_q" placeholder="Cari pangkalan" value="${esc(pb.q)}"></div>
+  <div class="tw" style="max-height:460px"><table><thead><tr><th class="c">Terima</th><th>Pangkalan</th><th class="c">Area</th><th class="c">Indeks</th><th class="c">Jatah/mgg</th><th class="c">Frek.</th><th class="c">Usulan awal</th><th class="c">Kuota akhir</th><th>Keterangan</th></tr></thead><tbody id="pb_body"></tbody></table></div>
+  <p class="note">Usulan awal = ROUND(indeks × SA minggu) ÷ frekuensi kirim, dibulatkan ke bawah kelipatan 5. Admin dapat mengubahnya. RBR pangkalan biasa: maks. 125/hari dan 2.900/bulan; pangkalan besar tidak dipotong. Potongan menjadi “belum terbagi”.</p>
+  <div id="pb_alasan"></div><div id="pb_msg"></div>
+  <div class="row"><button class="btn sec" id="pb_calc">Hitung Ulang</button><button class="btn" id="pb_save">Simpan Pembagian</button><button class="btn sec" id="pb_next">Lanjut ke Jadwal Rute</button></div>
+  <p class="note">Perubahan angka oleh Admin wajib diberi alasan dan tercatat pada audit log. Data contoh.</p>`;
+  const paint = () => {
+    const sa = saOf(pb.tgl);
+    const res = P.map(p => ({ p, c: calcKuota(p, pb.sel.has(p.kode), pb.manual[p.kode], sa) }));
+    const tot = res.reduce((a, r) => a + r.c.akhir, 0), belum = sa - tot;
+    $('#pb_cards').innerHTML = `<div class="stat"><span>SA tanggal ini</span><b>${fmt(sa)}</b></div><div class="stat"><span>SA minggu ini</span><b>${fmt(SA_MINGGU)}</b></div><div class="stat"><span>Pangkalan penerima</span><b>${pb.sel.size} dari ${P.length}</b></div><div class="stat ${belum < 0 ? 'badc' : 'warnc'}"><span>${belum < 0 ? 'Melebihi SA' : 'Belum terbagi'}</span><b>${fmt(Math.abs(belum))}</b></div>`;
+    const shown = res.filter(({ p }) => (!pb.area || p.area === pb.area) && (!pb.q || p.kode.toLowerCase().includes(pb.q.toLowerCase())));
+    $('#pb_body').innerHTML = shown.map(({ p, c }) => `<tr><td class="c"><input type="checkbox" data-c="${p.kode}" ${pb.sel.has(p.kode) ? 'checked' : ''} aria-label="Terima ${p.kode}"></td><td><b>${p.kode}</b></td><td class="c">${p.area}</td><td class="c">${p.indeks == null ? '-' : fmtD(p.indeks, 3) + '%'}</td><td class="c">${jatah(p) ?? '-'}</td><td class="c">${p.frek}</td>
+      <td class="c">${pb.sel.has(p.kode) ? `<input type="number" step="5" min="0" data-m="${p.kode}" value="${c.awal ?? ''}" placeholder="isi" style="width:84px;text-align:center;${pb.manual[p.kode] != null ? 'border-color:#d98a00' : ''}">` : '-'}</td>
+      <td class="c"><b class="${c.cls}">${fmt(c.akhir)}</b></td><td class="${c.cls}">${c.note}</td></tr>`).join('') || '<tr><td colspan="9" class="mute">Tidak ada pangkalan.</td></tr>';
+    const mc = Object.keys(pb.manual).filter(k => pb.sel.has(k));
+    $('#pb_alasan').innerHTML = mc.length ? `<div class="box warn"><div>${mc.length} usulan diubah Admin. Isi alasan perubahan (wajib):</div><input type="text" id="pb_why" style="width:100%;margin-top:6px" placeholder="Contoh: permintaan mendadak, tenggat pengiriman" value="${esc(pb.why || '')}"></div>` : '';
+    if ($('#pb_why')) $('#pb_why').oninput = e => { pb.why = e.target.value; };
+    return { res, tot, sa, belum };
+  };
+  let last = paint();
+  const repaint = () => { last = paint(); };
+  $('#pb_tgl').onchange = e => { const t = e.target.value; state.pb = { tgl: t, sel: defaultSel(t), manual: {}, area: pb.area, q: pb.q, msg: null }; SCREENS.pembagian(el); };
+  $('#pb_area').onchange = e => { pb.area = e.target.value; repaint(); };
+  $('#pb_q').oninput = e => { pb.q = e.target.value; repaint(); };
+  const visible = () => P.filter(p => (!pb.area || p.area === pb.area) && (!pb.q || p.kode.toLowerCase().includes(pb.q.toLowerCase())));
+  $('#pb_all').onclick = () => { visible().forEach(p => pb.sel.add(p.kode)); repaint(); };
+  $('#pb_none').onclick = () => { visible().forEach(p => { pb.sel.delete(p.kode); delete pb.manual[p.kode]; }); repaint(); };
+  $('#pb_body').onchange = e => {
+    const t = e.target;
+    if (t.dataset.c) { if (t.checked) pb.sel.add(t.dataset.c); else { pb.sel.delete(t.dataset.c); delete pb.manual[t.dataset.c]; } repaint(); }
+    else if (t.dataset.m) { const v = t.value === '' ? null : Math.max(0, Math.round(+t.value)); if (v == null) delete pb.manual[t.dataset.m]; else pb.manual[t.dataset.m] = v; repaint(); }
+  };
+  const msg = (cls, t) => { $('#pb_msg').innerHTML = `<div class="box ${cls}" role="alert"><div>${t}</div></div>`; };
+  $('#pb_calc').onclick = () => { if (!pb.sel.size) return msg('bad', 'Pilih minimal satu pangkalan.'); pb.manual = {}; pb.why = ''; repaint(); msg('ok', 'Usulan dihitung ulang dari indeks, SA minggu, dan frekuensi kirim.'); };
+  $('#pb_save').onclick = () => {
+    last = paint();
+    if (!pb.sel.size) return msg('bad', 'Pilih minimal satu pangkalan.');
+    if (last.belum < 0) return msg('bad', `Pembagian ditolak: jumlah kuota (${fmt(last.tot)}) melebihi SA tanggal ini (${fmt(last.sa)}).`);
+    const mc = Object.keys(pb.manual).filter(k => pb.sel.has(k));
+    if (mc.length && !(pb.why || '').trim()) return msg('bad', 'Alasan perubahan wajib diisi karena ada usulan yang diubah.');
+    const nolIdx = [...pb.sel].filter(k => pByKode(k).indeks == null && pb.manual[k] == null);
+    if (nolIdx.length) return msg('bad', `Isi usulan manual untuk ${nolIdx.join(', ')} (indeks kosong).`);
+    addAudit('Admin', 'Bagi kuota', '-', last.tot, `SA ${pb.tgl}, ${pb.sel.size} pangkalan`);
+    mc.forEach(k => { const c = calcKuota(pByKode(k), true, null, last.sa); addAudit('Admin', 'Ubah kuota', c.awal ?? '-', pb.manual[k], `${k}: ${pb.why}`); });
+    const lewat = last.res.filter(r => r.c.lewat).map(r => r.p.kode);
+    lewat.forEach(k => addAudit('Sistem', 'Melampaui batas', LIM_H, pByKode(k).kode, 'Pangkalan besar, kebijakan khusus'));
+    pb.why = ''; pb.manual = {};
+    msg('ok', `Pembagian tersimpan: ${fmt(last.tot)} tabung untuk ${pb.sel.size} pangkalan. Belum terbagi ${fmt(last.belum)}. Perubahan dicatat pada audit log.`);
+    toast('Pembagian kuota tersimpan.'); repaint();
+  };
+  $('#pb_next').onclick = () => go('jadwal');
+};
+
+/* ===== jadwal rute ===== */
+SCREENS.jadwal = el => {
+  const j = state.jadwal, n = s => j.rows.filter(r => r.wa === s).length;
+  el.innerHTML = `<div class="row"><label class="f">Tanggal<select id="j_tgl">${['12 Okt 2026', '13 Okt 2026', '14 Okt 2026'].map(t => `<option ${t === j.tgl ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+  <label class="f">Armada<select id="j_arm">${ARMADA.map(a => `<option ${a.nama === j.armada ? 'selected' : ''}>${a.nama}</option>`).join('')}</select></label>
+  <label class="f">Supir<select id="j_sup"><option value="">Pilih supir</option>${SUPIR.map(s => `<option ${s.nama === j.supir ? 'selected' : ''}>${s.nama}</option>`).join('')}</select></label></div>
+  <div class="tw"><table><thead><tr><th class="c">Urutan</th><th>Pangkalan</th><th>Area</th><th class="c">Kuota</th><th>Status WhatsApp</th><th></th></tr></thead><tbody>
+  ${j.rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td><b>${r.kode}</b></td><td>${r.area}</td><td class="c">${r.kuota}</td><td><span class="pill ${{ Terkirim: 'ok', Gagal: 'bad', Menunggu: 'warn' }[r.wa]}">${r.wa}</span></td><td><button class="link" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Naikkan">↑</button><button class="link" data-dn="${i}" ${i === j.rows.length - 1 ? 'disabled' : ''} aria-label="Turunkan">↓</button></td></tr>`).join('')}</tbody></table></div>
+  <p class="mute" style="margin:10px 0 0">${n('Terkirim')} terkirim · ${n('Gagal')} gagal · ${n('Menunggu')} menunggu</p>
+  <div class="row" style="margin-top:12px"><button class="btn sec" id="j_save">Simpan Jadwal</button><button class="btn" id="j_send" ${n('Menunggu') ? '' : 'disabled'}>Kirim Notifikasi WhatsApp</button><button class="btn sec" id="j_re" ${n('Gagal') ? '' : 'disabled'}>Kirim Ulang (Gagal)</button></div>
+  <p class="note">Pesan WhatsApp berisi tanggal dan jumlah tabung yang dijadwalkan; pangkalan tidak perlu login. Pengiriman memakai nomor uji tim pada tahap pengembangan.</p>`;
+  $('#j_tgl').onchange = e => { j.tgl = e.target.value; }; $('#j_arm').onchange = e => { j.armada = e.target.value; };
+  $('#j_sup').onchange = e => { j.supir = e.target.value; };
+  $$('[data-up]', el).forEach(b => b.onclick = () => { const i = +b.dataset.up;[j.rows[i - 1], j.rows[i]] = [j.rows[i], j.rows[i - 1]]; SCREENS.jadwal(el); });
+  $$('[data-dn]', el).forEach(b => b.onclick = () => { const i = +b.dataset.dn;[j.rows[i + 1], j.rows[i]] = [j.rows[i], j.rows[i + 1]]; SCREENS.jadwal(el); });
+  $('#j_save').onclick = () => { if (!j.supir) return toast('Pilih supir terlebih dahulu.'); j.saved = true; toast(`Jadwal ${j.armada} (${j.supir}) tersimpan; supir dapat melihatnya di ponsel.`); };
+  $('#j_send').onclick = () => { j.rows.forEach(r => { if (r.wa === 'Menunggu') r.wa = 'Terkirim'; }); toast('Notifikasi WhatsApp dikirim ke pangkalan yang menunggu.'); SCREENS.jadwal(el); };
+  $('#j_re').onclick = () => { j.rows.forEach(r => { if (r.wa === 'Gagal') r.wa = 'Terkirim'; }); toast('Pesan yang gagal dikirim ulang.'); SCREENS.jadwal(el); };
+};
+
+/* ===== supir (ponsel) ===== */
+SCREENS.supir = el => {
+  const s = state.sup;
+  if (s.view === 'form') {
+    const it = s.items.find(i => i.kode === s.sel), p = pByKode(it.kode);
+    el.innerHTML = `<div class="phone"><div class="ph">Konfirmasi Realisasi</div><div class="pb">
+    <b style="font-size:17px">${it.kode} · Area ${p.area}</b><div class="mute">Kuota terjadwal: ${it.kuota} tabung</div>
+    <label class="chk"><input type="checkbox" id="u_ttd"><span>TTD surat jalan sudah diterima</span></label>
+    <label class="f">Jumlah tabung terkirim<input type="number" id="u_n" inputmode="numeric" min="0" max="${it.kuota}" placeholder="0"></label>
+    <div class="box warn" id="u_sel" style="margin-bottom:6px"><div>Selisih (sisa kuota): <span id="u_s">-</span> tabung</div><small>Dihitung otomatis oleh sistem</small></div>
+    <div class="note" id="u_err" style="margin:4px 0">Tidak boleh melebihi kuota (${it.kuota}).</div>
+    <button class="btn big" id="u_send" disabled>Kirim Realisasi</button><button class="btn sec big" id="u_back">Kembali</button></div></div>`;
+    const chk = () => {
+      const v = $('#u_n').value, n = +v, valid = v !== '' && n >= 0 && n <= it.kuota && Number.isInteger(n);
+      $('#u_s').textContent = valid ? it.kuota - n : '-';
+      $('#u_err').className = 'note ' + (v !== '' && !valid ? 'bad' : ''); $('#u_err').style.fontStyle = v !== '' && !valid ? 'normal' : 'italic';
+      $('#u_send').disabled = !(valid && $('#u_ttd').checked);
+    };
+    $('#u_n').oninput = chk; $('#u_ttd').onchange = chk;
+    $('#u_back').onclick = () => { s.view = 'list'; SCREENS.supir(el); };
+    $('#u_send').onclick = () => {
+      const n = +$('#u_n').value; it.done = true; it.terkirim = n;
+      const sisa = it.kuota - n, row = state.sisa.find(r => r.kode === it.kode);
+      if (row) { row.terkirim = n; row.sisa = sisa; } else if (sisa > 0) state.sisa.push({ kode: it.kode, area: 'Area ' + p.area, kuota: it.kuota, terkirim: n, sisa });
+      addAudit('Supir', 'Realisasi', it.kuota, n, `${it.kode}, sisa ${sisa}`);
+      toast(sisa > 0 ? `Realisasi terkirim. Sisa ${sisa} tabung diteruskan ke Admin.` : 'Realisasi terkirim.'); s.view = 'list'; SCREENS.supir(el);
+    };
+    return;
+  }
+  el.innerHTML = `<div class="phone"><div class="ph">Jadwal Hari Ini</div><div class="pb"><b>Armada 1 · Senin, 12 Okt 2026</b><div style="height:10px"></div>
+  ${s.items.map((it, i) => `<div class="item"><b>${i + 1}. ${it.kode}</b><div class="mute">Kuota ${it.kuota} tabung</div>${it.done ? `<div class="ok">✓ Terkonfirmasi (${it.terkirim})</div>` : `<button class="btn sm" data-k="${it.kode}">Konfirmasi</button>`}</div>`).join('')}
+  <p class="note">Rute dan kuota hanya milik supir yang masuk. Layar dirancang satu kolom dan terbaca pada lebar 360 piksel.</p></div></div>`;
+  $$('[data-k]', el).forEach(b => b.onclick = () => { s.view = 'form'; s.sel = b.dataset.k; SCREENS.supir(el); });
+};
+/* ===== realisasi & pengalihan ===== */
+function limitCheck(p, j) {
+  if (p.besar) return [{ ok: true, warn: true, t: 'Pangkalan besar: dikecualikan dari batas standar harian dan bulanan.' }];
+  const h = p.hari + j, b = p.mtd + j;
+  return [
+    { ok: h <= LIM_H, t: `Batas harian penerima ${h <= LIM_H ? 'aman' : 'terlampaui'}: ${fmt(p.hari)} + ${j} = ${fmt(h)} ${h <= LIM_H ? 'dari' : 'melebihi'} ${LIM_H}` },
+    { ok: b <= LIM_B, t: `Batas bulanan penerima ${b <= LIM_B ? 'aman' : 'terlampaui'}: ${fmt(p.mtd)} + ${j} = ${fmt(b)} ${b <= LIM_B ? 'dari' : 'melebihi'} ${fmt(LIM_B)}` }
+  ];
+}
+SCREENS.pengalihan = el => {
+  const g = state.pg, rows = state.sisa;
+  if (!rows.some(r => r.kode === g.sel)) g.sel = (rows.find(r => r.sisa > 0) || rows[0] || {}).kode;
+  const asal = rows.find(r => r.kode === g.sel);
+  el.innerHTML = `<div class="mute" style="font-weight:600;margin-bottom:8px">Sisa kuota hari ini · 12 Okt 2026</div>
+  <div class="tw"><table><thead><tr><th>Pangkalan asal</th><th>Area</th><th class="c">Kuota</th><th class="c">Terkirim</th><th class="c">Sisa</th></tr></thead><tbody>
+  ${rows.map(r => `<tr class="click ${r.kode === g.sel ? 'sel' : ''}" data-r="${r.kode}"><td><b>${r.kode}</b></td><td>${r.area}</td><td class="c">${r.kuota}</td><td class="c">${r.terkirim}</td><td class="c ${r.sisa > 0 ? 'warn' : ''}">${r.sisa}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card" style="margin-top:16px;background:#f6f8fb" id="pg_form"></div>
+  <div id="pg_hist"></div>`;
+  $$('[data-r]', el).forEach(tr => tr.onclick = () => { g.sel = tr.dataset.r; const r = rows.find(x => x.kode === g.sel); g.jumlah = r.sisa; SCREENS.pengalihan(el); });
+  const f = $('#pg_form');
+  if (!asal || asal.sisa <= 0) {
+    f.innerHTML = `<b style="color:var(--navy)">Tidak ada sisa untuk dialihkan</b><p class="mute" style="margin-bottom:0">Pilih pangkalan dengan sisa kuota lebih dari 0.</p>`;
+  } else {
+    if (!(g.jumlah >= 1) || g.jumlah > asal.sisa) g.jumlah = asal.sisa;
+    f.innerHTML = `<b style="color:var(--navy);font-size:16px">Alihkan <span id="pg_jl">${g.jumlah}</span> tabung dari ${asal.kode}</b>
+    <div class="row" style="margin-top:12px"><label class="f">Pangkalan penerima (boleh lintas area)<select id="pg_t">${P.filter(p => p.kode !== asal.kode).map(p => `<option value="${p.kode}" ${p.kode === g.tujuan ? 'selected' : ''}>${p.kode} · Area ${p.area}</option>`).join('')}</select></label>
+    <label class="f">Jumlah<input type="number" id="pg_j" min="1" max="${asal.sisa}" value="${g.jumlah}" style="width:90px"></label>
+    <label class="f" style="flex:1;min-width:200px">Alasan (opsional)<input type="text" id="pg_a" placeholder="Isi alasan pengalihan" value="${esc(g.alasan)}"></label></div>
+    <div id="pg_chk"></div>
+    <p class="note">Bila batas terlampaui: peringatan merah tampil, pengalihan tidak disimpan, admin memilih pangkalan lain.</p>
+    <div class="row"><button class="btn" id="pg_do">Alihkan</button><button class="btn sec" id="pg_cancel">Batal</button><span class="note" style="margin:0 0 0 6px">Penerima dan notifikasi WhatsApp tercatat otomatis.</span></div>`;
+    const upd = () => {
+      const p = pByKode(g.tujuan), j = Math.round(+g.jumlah || 0), okJ = j >= 1 && j <= asal.sisa, ch = okJ ? limitCheck(p, j) : [];
+      const bad = ch.some(c => !c.ok), warn = ch.some(c => c.warn);
+      $('#pg_jl').textContent = okJ ? j : '-';
+      $('#pg_chk').innerHTML = !okJ ? `<div class="box bad" role="alert"><div>✗ Jumlah harus antara 1 dan ${asal.sisa} (sisa kuota).</div></div>`
+        : `<div class="box ${bad ? 'bad' : warn ? 'warn' : 'ok'}" role="status">${ch.map(c => `<div>${c.ok ? '✓' : '✗'} ${c.t}</div>`).join('')}${bad ? '<small>Pengalihan tidak dapat disimpan. Pilih pangkalan penerima lain.</small>' : ''}</div>`;
+      $('#pg_do').disabled = !okJ || bad;
+      return { p, j };
+    };
+    upd();
+    $('#pg_t').onchange = e => { g.tujuan = e.target.value; upd(); };
+    $('#pg_j').oninput = e => { g.jumlah = e.target.value; upd(); };
+    $('#pg_a').oninput = e => { g.alasan = e.target.value; };
+    $('#pg_cancel').onclick = () => { g.jumlah = asal.sisa; g.alasan = ''; SCREENS.pengalihan(el); };
+    $('#pg_do').onclick = () => {
+      const { p, j } = upd(); if ($('#pg_do').disabled) return;
+      asal.sisa -= j; p.hari += j; p.mtd += j;
+      addAudit('Admin', 'Pengalihan', '-', j, `${asal.kode} → ${p.kode}${g.alasan ? ': ' + g.alasan : ''}`);
+      state.riwayat.push({ dari: asal.kode, ke: p.kode, jml: j, alasan: g.alasan || '-' });
+      toast(`Pengalihan ${j} tabung ke ${p.kode} tersimpan; notifikasi WhatsApp (nomor uji) dicatat.`); g.alasan = ''; g.jumlah = asal.sisa || 1; SCREENS.pengalihan(el);
+    };
+  }
+  if (state.riwayat.length) $('#pg_hist').innerHTML = `<h3 style="color:var(--navy);margin:20px 0 8px">Riwayat pengalihan (sesi ini)</h3><div class="tw"><table><thead><tr><th>Dari</th><th>Ke</th><th class="c">Jumlah</th><th>Alasan</th></tr></thead><tbody>${state.riwayat.map(r => `<tr><td>${r.dari}</td><td>${r.ke}</td><td class="c">${r.jml}</td><td>${esc(r.alasan)}</td></tr>`).join('')}</tbody></table></div>`;
+};
+
+/* ===== KPI dashboard ===== */
+const KPI_AREA = { A: [840, 830, 10, 1], B: [800, 790, 10, 1], C: [820, 805, 15, 1], D: [790, 755, 35, 0] };
+const KPI_ROWS = [['PKL-001', 'A', 315, 100, '12/12', 0.405, false], ['PKL-002', 'A', 446, 98, '11/12', 0.573, false], ['PKL-004', 'B', 767, 94, '10/12', 0.986, false], ['PKL-005', 'B', 3035, 90, '21/26', 3.9, true], ['PKL-006', 'C', 268, 80, '7/12', 0.344, false]];
+SCREENS.kpi = el => {
+  const a = state.kpi.area, keys = a ? [a] : ['A', 'B', 'C', 'D'];
+  const sum = i => keys.reduce((s, k) => s + KPI_AREA[k][i], 0);
+  const rows = KPI_ROWS.filter(r => !a || r[1] === a), mx = 1000;
+  el.innerHTML = `<div class="row"><label class="f">Tanggal<select><option>12 Okt 2026</option><option>11 Okt 2026</option></select></label>
+  <label class="f">Area<select id="k_a"><option value="">Semua area</option>${'ABCD'.split('').map(x => `<option value="${x}" ${a === x ? 'selected' : ''}>Area ${x}</option>`).join('')}</select></label></div>
+  <div class="cards"><div class="stat"><span>Kuota terjadwal</span><b>${fmt(sum(0))}</b></div><div class="stat"><span>Realisasi</span><b>${fmt(sum(1))}</b></div><div class="stat"><span>Sisa kuota</span><b>${fmt(sum(2))}</b></div><div class="stat"><span>Pengalihan</span><b>${sum(3)} kali</b></div></div>
+  <div class="grid2"><div class="card"><b style="color:var(--navy)">Realisasi per area (tabung)</b>
+  <svg viewBox="0 0 300 220" width="100%" role="img" aria-label="Diagram batang realisasi per area">
+  <line x1="24" y1="190" x2="290" y2="190" stroke="#8a97a8"/>
+  ${['A', 'B', 'C', 'D'].map((k, i) => { const v = KPI_AREA[k][1], h = 150 * v / mx, x = 40 + i * 62, on = !a || a === k; return `<rect x="${x}" y="${190 - h}" width="42" height="${h}" fill="${on ? '#5885be' : '#c9d6e6'}" stroke="#17375e"/><text x="${x + 21}" y="${182 - h}" font-size="12" text-anchor="middle">${v}</text><text x="${x + 21}" y="208" font-size="12" text-anchor="middle">Area ${k}</text>`; }).join('')}</svg></div>
+  <div class="card"><b style="color:var(--navy)">Tingkat pengambilan per pangkalan (30 hari)</b><div class="tw" style="margin-top:8px"><table><thead><tr><th>Pangkalan</th><th class="c">Realisasi</th><th class="c">Rasio ambil</th><th class="c">Hari penuh</th><th class="c">Indeks</th><th class="c">Batas</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td><b>${r[0]}</b></td><td class="c">${fmt(r[2])}</td><td class="c">${r[3]}%</td><td class="c">${r[4]}</td><td class="c">${fmtD(r[5], 3)}%</td><td class="c"><span class="pill ${r[6] ? 'warn' : 'ok'}">${r[6] ? 'Lewat' : 'Aman'}</span></td></tr>`).join('') || '<tr><td colspan="6" class="mute">Tidak ada data pada area ini.</td></tr>'}</tbody></table></div></div></div>
+  <p class="note">Rasio ambil = realisasi ÷ kuota. Hari penuh = hari kuota diambil seluruhnya dari hari kirim. Indeks = realisasi pangkalan ÷ total realisasi (3 bulan terakhir); Admin dapat memakainya untuk memperbarui indeks pada data master. Batas “Lewat” = melampaui batas standar 125/hari atau 2.900/bulan (pangkalan besar). Sumber: konfirmasi supir. Hanya data, bukan skor. Data contoh.</p>`;
+  $('#k_a').onchange = e => { state.kpi.area = e.target.value; SCREENS.kpi(el); };
+};
+
+/* ===== prediksi SES ===== */
+function series(kode) {
+  if (kode === 'PKL-002') return [2700, 2800, 2650, 2850, 2780, 2820];
+  const p = pByKode(kode), r = rng(kode.charCodeAt(5) * 131 + kode.charCodeAt(6) * 17 + kode.charCodeAt(4)), base = Math.min(2900, Math.max(300, (p?.kontrak || 800) * 0.95 + 100));
+  return Array.from({ length: 6 }, () => Math.round(base * (0.92 + r() * 0.16) / 10) * 10);
+}
+function ses(x, alpha) {
+  const f = [x[0]]; for (let t = 1; t < x.length; t++) f.push(alpha * x[t - 1] + (1 - alpha) * f[t - 1]);
+  const next = alpha * x[x.length - 1] + (1 - alpha) * f[x.length - 1];
+  let s = 0; for (let t = 1; t < x.length; t++) s += Math.abs(x[t] - f[t]) / x[t];
+  return { f, next, mape: s / (x.length - 1) * 100 };
+}
+SCREENS.ses = el => {
+  const S = state.ses, all = series(S.kode), x = all.slice(all.length - S.n), a = parseFloat(String(S.alpha).replace(',', '.'));
+  const alphaOk = a > 0 && a < 1, enough = x.length >= 3;
+  const r = alphaOk && enough ? ses(x, a) : null;
+  el.innerHTML = `<div class="row"><label class="f">Pangkalan<select id="e_p">${P.map(p => `<option ${p.kode === S.kode ? 'selected' : ''}>${p.kode}</option>`).join('')}</select></label>
+  <label class="f">Alpha (α)<input type="text" id="e_a" value="${esc(S.alpha)}" size="5" inputmode="decimal"></label>
+  <label class="f">Periode data<select id="e_n"><option value="6" ${S.n === 6 ? 'selected' : ''}>Bulanan · 6 periode</option><option value="4" ${S.n === 4 ? 'selected' : ''}>Bulanan · 4 periode</option><option value="2" ${S.n === 2 ? 'selected' : ''}>Bulanan · 2 periode</option></select></label>
+  <button class="btn" id="e_go">Hitung Prediksi</button><button class="btn sec" id="e_best">Cari α terbaik (0,1–0,9)</button></div>
+  ${!alphaOk ? '<div class="box bad" role="alert"><div>Alpha harus berupa angka antara 0 dan 1 (contoh 0,3).</div></div>' : ''}
+  ${alphaOk && !enough ? '<div class="box warn" role="status"><div>Data belum cukup untuk prediksi. Minimal 3 periode realisasi.</div><small>Angka prediksi tidak ditampilkan.</small></div>' : ''}
+  <div class="grid2"><div class="card"><b style="color:var(--navy)">Aktual vs prediksi (tabung/bulan)</b><div class="legend"><span><i></i>Aktual</span><span><i class="p"></i>Prediksi</span></div><div id="e_chart"></div></div>
+  <div class="card" style="background:#f6f8fb"><b style="color:var(--navy);font-size:16px">Hasil perhitungan</b>
+  ${r ? `<div class="mute" style="margin-top:12px">Prediksi periode berikutnya</div><div style="font-size:30px;font-weight:700;color:var(--navy)">${fmt(r.next)} tabung</div><div class="mute" style="margin-top:12px">MAPE</div><div style="font-size:26px;font-weight:700;color:var(--ok)">${fmtD(r.mape, 1)} %</div>` : '<p class="mute">Belum ada hasil.</p>'}
+  <p class="note">Prediksi adalah referensi pemilik; tidak mengubah kuota.</p><div id="e_grid"></div></div></div>
+  <p class="note">Rumus: F(t+1) = α·X(t) + (1 − α)·F(t), dengan F(1) = X(1). MAPE dihitung dari periode 2 dan seterusnya. Data contoh.</p>`;
+  if (r) {
+    const W = 460, H = 270, L = 52, B = 30, T = 14, Rr = 34, N = x.length + 1;
+    const vals = x.concat(r.f.slice(1), [r.next]), mn = Math.floor(Math.min(...vals) / 50) * 50 - 50, mxv = Math.ceil(Math.max(...vals) / 50) * 50 + 50;
+    const X = i => L + (W - L - Rr) * i / (N - 1), Y = v => T + (H - T - B) * (1 - (v - mn) / (mxv - mn));
+    let g = ''; for (let k = 0; k <= 4; k++) { const v = mn + (mxv - mn) * k / 4; g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e1e6ed"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="#5b6675">${fmt(v)}</text>`; }
+    const act = x.map((v, i) => `${X(i)},${Y(v)}`).join(' '), pre = r.f.map((v, i) => `${X(i)},${Y(v)}`).concat([`${X(x.length)},${Y(r.next)}`]).slice(1).join(' ');
+    $('#e_chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafik aktual dan prediksi">${g}<polyline points="${act}" fill="none" stroke="#17375e" stroke-width="2.4"/><polyline points="${pre}" fill="none" stroke="#d98a00" stroke-width="2.4" stroke-dasharray="6 4"/>
+    ${x.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.6" fill="#17375e"/><text x="${X(i)}" y="${H - 10}" font-size="11" text-anchor="middle" fill="#5b6675">P${i + 1}</text>`).join('')}
+    <circle cx="${X(x.length)}" cy="${Y(r.next)}" r="5" fill="#fff" stroke="#d98a00" stroke-width="2.4"/><text x="${X(x.length)}" y="${H - 10}" font-size="11" text-anchor="middle" fill="#a86400">Prediksi</text></svg>`;
+  } else $('#e_chart').innerHTML = '<p class="mute">Grafik tampil setelah alpha valid dan data minimal 3 periode.</p>';
+  if (S.grid) $('#e_grid').innerHTML = `<b style="font-size:13px">MAPE per α (periode ini)</b><div class="tw" style="margin-top:6px"><table><thead><tr><th class="c">α</th><th class="c">MAPE</th></tr></thead><tbody>${S.grid.rows.map(g => `<tr class="${g.best ? 'sel' : ''}"><td class="c">${fmtD(g.a, 1)}</td><td class="c">${fmtD(g.m, 2)}%${g.best ? ' ✓ terkecil' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#e_p').onchange = e => { S.kode = e.target.value; S.grid = null; SCREENS.ses(el); };
+  $('#e_n').onchange = e => { S.n = +e.target.value; S.grid = null; SCREENS.ses(el); };
+  $('#e_a').onchange = e => { S.alpha = e.target.value; SCREENS.ses(el); };
+  $('#e_go').onclick = () => { S.alpha = $('#e_a').value; SCREENS.ses(el); };
+  $('#e_best').onclick = () => {
+    if (x.length < 3) return toast('Data belum cukup untuk mencari alpha. Minimal 3 periode.');
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ a: i / 10, m: ses(x, i / 10).mape })); const best = rows.reduce((p, c) => c.m < p.m ? c : p);
+    rows.forEach(r2 => r2.best = r2 === best); S.grid = { rows }; S.alpha = fmtD(best.a, 1); toast(`α terbaik = ${fmtD(best.a, 1)} (MAPE terkecil ${fmtD(best.m, 2)}%).`); SCREENS.ses(el);
+  };
+};
+
+/* ===== audit log ===== */
+SCREENS.audit = el => {
+  const f = state.auditFilter, aksi = [...new Set(audit.rows.map(r => r.aksi))];
+  el.innerHTML = `<div class="row"><button class="btn" id="a_v">Verifikasi Rantai</button>
+  <label class="f" style="font-weight:400"><select id="a_f"><option value="">Semua aksi</option>${aksi.map(a => `<option ${a === f ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+  <button class="btn sec" id="a_t" ${audit.tampered ? 'disabled' : ''}>Simulasikan perubahan data langsung (demo)</button><button class="btn sec" id="a_r" ${audit.tampered ? '' : 'disabled'}>Pulihkan</button></div>
+  <div id="a_res"></div>
+  <div class="tw"><table><thead><tr><th class="c">No</th><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Lama</th><th>Baru</th><th>Alasan</th><th>Hash (ringkas)</th></tr></thead><tbody>
+  ${audit.rows.filter(r => !f || r.aksi === f).map(r => `<tr><td class="c">${r.no}</td><td>${esc(r.waktu)}</td><td>${esc(r.user)}</td><td>${esc(r.aksi)}</td><td class="c">${esc(r.lama)}</td><td class="c">${esc(r.baru)}</td><td style="white-space:normal;min-width:140px">${esc(r.alasan)}</td><td class="hash" title="${r.hash}">${r.hash.slice(0, 4)}…${r.hash.slice(-2)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Hash tiap baris = HMAC-SHA256(kunci rahasia, isi baris + hash baris sebelumnya). Perubahan, penghapusan, atau penyisipan baris memutus rantai dan terdeteksi pada baris pertama yang tidak cocok. Audit log hanya mendeteksi perubahan, tidak mencegahnya. Halaman ini hanya untuk Pemilik.</p>`;
+  $('#a_f').onchange = e => { state.auditFilter = e.target.value; SCREENS.audit(el); };
+  $('#a_v').onclick = () => {
+    const v = verifyChain();
+    $('#a_res').innerHTML = v.ok ? `<div class="box ok" role="status"><div>✓ Rantai valid: seluruh ${v.n} catatan cocok.</div><small>Hash tiap baris dihitung dari isi baris dan hash baris sebelumnya.</small></div>`
+      : `<div class="box bad" role="alert"><div>✗ Rantai terputus pada baris #${v.no}: hash tidak cocok (diubah, dihapus, atau disisipkan).</div><small>Catatan sebelum baris ini masih utuh.</small></div>`;
+  };
+  $('#a_t').onclick = () => { const r = audit.rows[Math.min(2, audit.rows.length - 1)]; audit.backup = r.baru; r.baru = String(+r.baru + 80 || 999); audit.tampered = true; SCREENS.audit(el); $('#a_v').click(); toast('Data baris #' + r.no + ' diubah langsung tanpa memperbarui hash.'); };
+  $('#a_r').onclick = () => { const r = audit.rows[Math.min(2, audit.rows.length - 1)]; r.baru = audit.backup; audit.tampered = false; SCREENS.audit(el); $('#a_v').click(); };
+};
+
+/* ===== mulai ===== */
+render();
+
+</script>
+</body>
+</html>
