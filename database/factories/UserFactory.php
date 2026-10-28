@@ -25,21 +25,37 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
+            'nama' => fake()->name(),
+            'username' => fake()->unique()->userName(),
             'password' => static::$password ??= Hash::make('password'),
+            'role' => fake()->randomElement(['admin', 'supir', 'pemilik']),
+            'no_telepon' => '62'.fake()->numerify('8##########'),
+            'status' => 'aktif',
             'remember_token' => Str::random(10),
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
+    /** Akun dengan peran admin. */
+    public function admin(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
-        ]);
+        return $this->state(fn (array $attributes) => ['role' => 'admin']);
+    }
+
+    /** Akun dengan peran supir. */
+    public function supir(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => 'supir']);
+    }
+
+    /** Akun dengan peran pemilik. */
+    public function pemilik(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => 'pemilik']);
+    }
+
+    /** Akun berstatus nonaktif. */
+    public function nonaktif(): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'nonaktif']);
     }
 }

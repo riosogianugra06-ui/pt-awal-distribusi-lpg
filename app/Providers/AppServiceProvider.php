@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Pembatas percobaan login: 5 kali per menit per kombinasi username + IP
+        // (lihat docs/06-keamanan.md bagian 2).
+        RateLimiter::for('login', function (Request $request) {
+            $kunci = strtolower((string) $request->input('username')).'|'.$request->ip();
+
+            return Limit::perMinute(5)->by($kunci);
+        });
     }
 }
