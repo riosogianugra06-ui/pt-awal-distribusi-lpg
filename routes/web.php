@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DataMasterController;
+use App\Http\Controllers\Admin\JadwalRuteController;
 use App\Http\Controllers\Admin\PembagianKuotaController;
 use App\Http\Controllers\Admin\SuratAlokasiController;
 use App\Http\Controllers\Auth\LoginController;
@@ -53,6 +54,17 @@ Route::middleware('auth')->group(function () {
         Route::get('/pembagian', [PembagianKuotaController::class, 'index'])->name('pembagian.index');
         Route::post('/pembagian/{saHarian}/hitung', [PembagianKuotaController::class, 'hitung'])->name('pembagian.hitung');
         Route::post('/pembagian/{saHarian}', [PembagianKuotaController::class, 'simpan'])->name('pembagian.simpan');
+
+        // Jadwal Rute (US-05). Pengiriman WA menyusul pada langkah 3.1.
+        Route::get('/jadwal/{tanggal?}', [JadwalRuteController::class, 'index'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.index');
+        Route::post('/jadwal/{tanggal}', [JadwalRuteController::class, 'simpan'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.simpan');
+        Route::post('/jadwal/{tanggal}/{jadwal}/hapus', [JadwalRuteController::class, 'hapus'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.hapus');
     });
 
     // Supir

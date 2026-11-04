@@ -53,12 +53,15 @@ class PembagianKuotaController extends Controller
         }
         $pratinjau = null;
         $alasanAwal = null;
+        $sudahDisimpan = false;
 
         if ($pilihan !== null) {
             $eksisting = KuotaHarian::query()
                 ->where('id_sa_harian', $pilihan->id_sa_harian)
                 ->orderBy('id_pangkalan')
                 ->get();
+
+            $sudahDisimpan = $eksisting->isNotEmpty();
 
             $dicentang = $eksisting
                 ->pluck('id_pangkalan')
@@ -94,7 +97,8 @@ class PembagianKuotaController extends Controller
             'pilihan',
             'pratinjau',
             'alasanAwal',
-            'area'
+            'area',
+            'sudahDisimpan'
         ));
     }
 

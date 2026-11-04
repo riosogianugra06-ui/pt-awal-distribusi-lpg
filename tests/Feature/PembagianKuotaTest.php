@@ -316,6 +316,73 @@ class PembagianKuotaTest extends TestCase
         $this->assertSame(25, (int) $hapus->data_lama['kuota_tabung']);
     }
 
+    public function test_membatalkan_centang_kuota_yang_sudah_dijadwalkan_ditolak(): void
+    {
+        $f = $this->siapkanContohLengkap();
+        $lama = $this->catatKuota($f['saHarian'], $f['p1'], 25, 25);
+
+        $armada = Armada::create([
+            'nama_armada' => 'Armada Uji',
+            'nopol' => 'B 9999 UJI',
+            'kapasitas' => 1000,
+            'id_supir' => null,
+            'status' => 'aktif',
+        ]);
+
+        JadwalRute::create([
+            'id_armada' => $armada->id_armada,
+            'id_kuota' => $lama->id_kuota,
+            'tanggal' => $lama->tanggal->format('Y-m-d'),
+            'urutan_kunjungan' => 1,
+        ]);
+
+        $response = $this->from(route('admin.pembagian.index', [
+            'sa_harian' => $f['saHarian']->id_sa_harian,
+        ]))->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [$f['p2']->id_pangkalan],
+            ]);
+
+        $response->assertSessionHasErrors('kuota');
+        $this->assertStringContainsString(
+            'PKL-001 sudah dijadwalkan, hapus dari rute dulu',
+            session('errors')->first('kuota')
+        );
+        $this->assertNotNull($lama->fresh());
+        $this->assertDatabaseHas('jadwal_rute', ['id_kuota' => $lama->id_kuota]);
+    }
+
+    public function test_tombol_lanjut_ke_jadwal_membawa_tanggal_dan_aktif_setelah_disimpan(): void
+    {
+        $f = $this->siapkanContohLengkap();
+        $halaman = route('admin.pembagian.index', [
+            'sa_harian' => $f['saHarian']->id_sa_harian,
+        ]);
+        $tautanJadwal = route('admin.jadwal.index', [
+            'tanggal' => $f['saHarian']->tanggal->format('Y-m-d'),
+        ]);
+
+        // Sebelum tersimpan belum ada kuota, jadi tombol masih nonaktif.
+        $this->actingAs($this->admin)
+            ->get($halaman)
+            ->assertOk()
+            ->assertSee('Lanjut ke Jadwal Rute')
+            ->assertDontSee($tautanJadwal)
+            ->assertSee('Simpan pembagian terlebih dahulu');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [$f['p1']->id_pangkalan],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)
+            ->get($halaman)
+            ->assertOk()
+            ->assertSee($tautanJadwal)
+            ->assertDontSee('Simpan pembagian terlebih dahulu');
+    }
+
     // =====================================================================
     // Pratinjau JSON + akses
     // =====================================================================

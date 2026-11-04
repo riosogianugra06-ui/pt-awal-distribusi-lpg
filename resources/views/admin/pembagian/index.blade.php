@@ -216,10 +216,16 @@
                     Simpan Pembagian
                 </button>
 
-                @if (Route::has('admin.jadwal.index'))
-                    <a class="btn sec" href="{{ route('admin.jadwal.index') }}">Lanjut ke Jadwal Rute</a>
+                @if (Route::has('admin.jadwal.index') && $pilihan && $sudahDisimpan)
+                    <a class="btn sec"
+                        href="{{ route('admin.jadwal.index', ['tanggal' => $pilihan->tanggal->format('Y-m-d')]) }}">
+                        Lanjut ke Jadwal Rute
+                    </a>
                 @else
-                    <button type="button" class="btn sec" disabled>Lanjut ke Jadwal Rute</button>
+                    <button type="button" class="btn sec" disabled
+                        title="{{ Route::has('admin.jadwal.index') ? 'Simpan pembagian terlebih dahulu' : 'Halaman jadwal belum tersedia' }}">
+                        Lanjut ke Jadwal Rute
+                    </button>
                 @endif
             </div>
 

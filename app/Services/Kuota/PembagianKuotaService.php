@@ -220,7 +220,7 @@ class PembagianKuotaService
                 $id = (int) $id;
                 $dicentangBaris = in_array($id, $dicentang, true);
                 $baru = $petaBaru[$id] ?? null;
-                $pangkalan = $petaPangkalan->get($id);
+                $pangkalan = $petaPangkalan->get($id) ?? $lama->pangkalan;
                 $kode = $pangkalan?->kode_pangkalan ?? ('#'.$id);
 
                 if ($this->terkunci($lama)) {
@@ -241,7 +241,7 @@ class PembagianKuotaService
 
                 if (! $dicentangBaris && $lama->jadwalRute !== null) {
                     throw new InvalidArgumentException(
-                        'Kuota '.$kode.' sudah dijadwalkan pada rute; batalkan jadwalnya sebelum menghapus pembagian.'
+                        $kode.' sudah dijadwalkan, hapus dari rute dulu'
                     );
                 }
             }
@@ -419,7 +419,7 @@ class PembagianKuotaService
     {
         $query = KuotaHarian::query()
             ->where('id_sa_harian', $saHarian->id_sa_harian)
-            ->with(['jadwalRute.realisasi']);
+            ->with(['pangkalan', 'jadwalRute.realisasi']);
 
         if ($kunci) {
             $query->lockForUpdate();
