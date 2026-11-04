@@ -186,6 +186,17 @@ class PembagianKuotaService
             $eksisting = $this->kuotaEksisting($sa, true);
             $hasil = $this->engine->hitungKuota($sa, $dicentang, $manual);
 
+            // Status `kosong` hanya untuk tampilan. Jangan pernah menyimpannya:
+            // baris dengan indeks kosong wajib diisi usulan manual lebih dulu.
+            $idKosong = array_values(array_map(
+                static fn (KuotaBaris $baris) => $baris->id_pangkalan,
+                array_filter($hasil->baris, static fn (KuotaBaris $baris) => $baris->status === 'kosong')
+            ));
+
+            if ($idKosong !== []) {
+                throw new InvalidArgumentException($this->pesanUsulanKosong($idKosong));
+            }
+
             if (! $hasil->bolehSimpan) {
                 throw new InvalidArgumentException($this->pesanTidakBolehSimpan($hasil, $sa));
             }
@@ -267,11 +278,17 @@ class PembagianKuotaService
 
             $ringkasan = ['tambah' => 0, 'ubah' => 0, 'hapus' => 0, 'jumlah' => count($hasil->baris)];
 
+            // Audit R3 dikumpulkan lalu ditulis setelah audit perubahan utama,
+            // agar setiap baris melampaui_standar punya catatan tersendiri.
+            $auditMelampaui = [];
+
             foreach ($hasil->baris as $baris) {
                 $id = $baris->id_pangkalan;
                 $lama = $eksisting->get($id);
+                $dataLama = $lama === null ? null : $this->dataAuditDariKuota($lama);
 
-                // Baris terkunci tidak ditulis ulang (isinya sudah tervalidasi sama).
+                // Baris terkunci tidak ditulis ulang (isinya sudah tervalidasi sama)
+                // dan tidak diaudit ulang.
                 if ($this->terkunci($lama)) {
                     continue;
                 }
@@ -289,11 +306,8 @@ class PembagianKuotaService
                     'id_user' => (int) $actor->id_user,
                 ];
 
-                $alasanAudit = $isManual
-                    ? $alasan
-                    : ($baris->status === 'melampaui_standar'
-                        ? 'Pangkalan besar melampaui batas standar.'
-                        : null);
+                $alasanAudit = $isManual ? $alasan : null;
+                $dataBaru = $this->dataAudit($atribut);
 
                 if ($lama === null) {
                     $baru = KuotaHarian::create($atribut);
@@ -305,17 +319,28 @@ class PembagianKuotaService
                         (int) $baru->id_kuota,
                         'tambah',
                         null,
-                        $this->dataAudit($atribut),
+                        $dataBaru,
                         $alasanAudit
                     );
 
+                    if ($baris->status === 'melampaui_standar') {
+                        $auditMelampaui[] = [
+                            'id_record' => (int) $baru->id_kuota,
+                            'data_lama' => null,
+                            'data_baru' => $dataBaru,
+                            'alasan' => $this->alasanMelampaui($baris, $sa),
+                        ];
+                    }
+
                     continue;
                 }
 
-                $dataLama = $this->dataAuditDariKuota($lama);
-                if ($dataLama === $this->dataAudit($atribut)) {
+                if ($dataLama === $dataBaru) {
                     continue;
                 }
+
+                $berubahKuotaAtauStatus = (int) $lama->kuota_tabung !== (int) $baris->kuota
+                    || (string) $lama->status_batas !== $baris->status;
 
                 $lama->fill($atribut);
                 $lama->save();
@@ -327,8 +352,29 @@ class PembagianKuotaService
                     (int) $lama->id_kuota,
                     'ubah',
                     $dataLama,
-                    $this->dataAudit($atribut),
+                    $dataBaru,
                     $alasanAudit
+                );
+
+                if ($baris->status === 'melampaui_standar' && $berubahKuotaAtauStatus) {
+                    $auditMelampaui[] = [
+                        'id_record' => (int) $lama->id_kuota,
+                        'data_lama' => $dataLama,
+                        'data_baru' => $dataBaru,
+                        'alasan' => $this->alasanMelampaui($baris, $sa),
+                    ];
+                }
+            }
+
+            foreach ($auditMelampaui as $catatan) {
+                $this->auditLogger->catat(
+                    $actor,
+                    'kuota_harian',
+                    (int) $catatan['id_record'],
+                    'ubah',
+                    $catatan['data_lama'],
+                    $catatan['data_baru'],
+                    $catatan['alasan']
                 );
             }
 
@@ -435,14 +481,7 @@ class PembagianKuotaService
         ));
 
         if ($idKosong !== []) {
-            $kode = Pangkalan::query()
-                ->whereIn('id_pangkalan', $idKosong)
-                ->orderBy('kode_pangkalan')
-                ->pluck('kode_pangkalan')
-                ->all();
-
-            return 'Isi usulan manual untuk pangkalan '.implode(', ', $kode).
-                ' (indeks kosong) sebelum menyimpan.';
+            return $this->pesanUsulanKosong($idKosong);
         }
 
         $jumlahSa = (int) $saHarian->jumlah_tabung;
@@ -454,6 +493,34 @@ class PembagianKuotaService
         }
 
         return 'Pembagian belum dapat disimpan. Periksa kembali usulan dan total kuota.';
+    }
+
+    /**
+     * Pesan untuk baris berstatus tampilan `kosong` (indeks belum ada dan
+     * admin belum mengisi usulan manual).
+     *
+     * @param  array<int, int>  $idPangkalan
+     */
+    private function pesanUsulanKosong(array $idPangkalan): string
+    {
+        $kode = Pangkalan::query()
+            ->whereIn('id_pangkalan', $idPangkalan)
+            ->orderBy('kode_pangkalan')
+            ->pluck('kode_pangkalan')
+            ->all();
+
+        return 'Pangkalan '.implode(', ', $kode).
+            ' masih berstatus kosong (indeks belum ada). '.
+            'Isi usulan manual sebelum menyimpan.';
+    }
+
+    private function alasanMelampaui(KuotaBaris $baris, SaHarian $saHarian): string
+    {
+        return sprintf(
+            'R3: pangkalan besar melampaui batas standar (usulan %d, total bulan %d)',
+            (int) $baris->usulan,
+            $this->batas->totalBulanBerjalan($baris->id_pangkalan, $saHarian->tanggal)
+        );
     }
 
     /**

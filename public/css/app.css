@@ -63,6 +63,8 @@ tr.click{cursor:pointer}
 .usulan-input.manual{border-color:#d98a00;background:var(--warnbg)}
 tr.terkunci td{background:#fafbfc}
 tr.terkunci .kode-pangkalan{color:var(--mute)}
+tr.baris-kosong td{background:var(--warnbg)}
+tr.baris-kosong .usulan-input{border-color:var(--warnline);background:#fff}
 .baris-disembunyikan{display:none}
 .kontrol-pembagian{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .kontrol-pembagian input[type=text]{min-width:190px}

@@ -101,6 +101,12 @@
                             Tambah jumlah
                         </button>
 
+                        @if (Route::has('admin.pembagian.index'))
+                            <a class="link" href="{{ route('admin.pembagian.index', ['sa_harian' => $baris->id_sa_harian]) }}">
+                                Bagi kuota
+                            </a>
+                        @endif
+
                         <x-dialog-alasan
                             :id="'dlg-sa-'.$baris->id_sa_harian"
                             :judul="'Ubah jumlah SA '.$baris->tanggal->format('d.m.Y')"
@@ -140,8 +146,14 @@
     <div class="row" style="margin-top:14px">
         <a class="btn sec" href="{{ route('admin.sa.index') }}">Kembali ke daftar SA</a>
         <a class="btn sec" href="{{ route('admin.sa.create') }}">Input SA Baru</a>
-        @if (Route::has('admin.pembagian.index'))
-            <a class="btn" href="{{ route('admin.pembagian.index') }}">Lanjut: Bagi Kuota</a>
+        @php
+            $saHarianLanjut = $sa->saHarian->first(static fn ($baris) => $baris->tanggal->isToday())
+                ?? $sa->saHarian->first();
+        @endphp
+        @if (Route::has('admin.pembagian.index') && $saHarianLanjut)
+            <a class="btn" href="{{ route('admin.pembagian.index', ['sa_harian' => $saHarianLanjut->id_sa_harian]) }}">
+                Lanjut: Bagi Kuota
+            </a>
         @endif
     </div>
 @endsection

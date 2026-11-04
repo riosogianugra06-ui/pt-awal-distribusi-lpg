@@ -119,6 +119,11 @@
                                     $statusTampil = 'aman_besar';
                                 }
                             }
+
+                            $kelasBaris = trim(
+                                ($b['terkunci'] ? 'terkunci ' : '').
+                                ($b['status'] === 'kosong' ? 'baris-kosong' : '')
+                            );
                         @endphp
                         <tr data-id="{{ $id }}"
                             data-area="{{ $b['area'] }}"
@@ -126,7 +131,7 @@
                             data-auto="{{ $b['usulan_auto'] ?? '' }}"
                             data-terkunci="{{ $b['terkunci'] ? '1' : '0' }}"
                             data-ada-kuota="{{ $b['ada_kuota'] ? '1' : '0' }}"
-                            class="{{ $b['terkunci'] ? 'terkunci' : '' }}">
+                            class="{{ $kelasBaris }}">
                             <td class="c">
                                 @if ($b['terkunci'])
                                     <input type="checkbox" checked disabled aria-label="Terima {{ $b['kode_pangkalan'] }}">
@@ -163,6 +168,8 @@
                                         name="usulan[{{ $id }}]"
                                         value="{{ $b['dicentang'] ? ($b['usulan'] ?? '') : '' }}"
                                         min="0" step="1" inputmode="numeric" data-usulan
+                                        placeholder="{{ $b['status'] === 'kosong' ? 'Wajib diisi' : '' }}"
+                                        aria-invalid="{{ $b['status'] === 'kosong' ? 'true' : 'false' }}"
                                         aria-label="Usulan {{ $b['kode_pangkalan'] }}">
                                 @endif
                             </td>

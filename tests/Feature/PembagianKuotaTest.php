@@ -98,10 +98,65 @@ class PembagianKuotaTest extends TestCase
         $this->assertSame([1, 2, 3, 4, 5], $log->pluck('seq')->all());
         $this->assertSame($this->admin->id_user, $log[0]->id_user);
         $this->assertSame('Permintaan khusus PKL-005', $log->firstWhere('id_record', $kuota[$f['p5']->id_pangkalan]->id_kuota)->alasan);
-        $this->assertSame(
-            'Pangkalan besar melampaui batas standar.',
-            $log->firstWhere('id_record', $kuota[$f['p3']->id_pangkalan]->id_kuota)->alasan
-        );
+
+        // R3 dicatat sebagai audit tersendiri, bukan menempel pada audit tambah.
+        $auditR3 = AuditLog::query()
+            ->where('tabel_terkait', 'kuota_harian')
+            ->where('aksi', 'ubah')
+            ->where('id_record', $kuota[$f['p3']->id_pangkalan]->id_kuota)
+            ->where('alasan', 'R3: pangkalan besar melampaui batas standar (usulan 140, total bulan 0)')
+            ->firstOrFail();
+
+        $this->assertSame('melampaui_standar', $auditR3->data_baru['status_batas']);
+    }
+
+    public function test_setiap_baris_melampaui_standar_mendapat_audit_tersendiri_saat_disimpan(): void
+    {
+        $f = $this->siapkanContohLengkap();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [$f['p3']->id_pangkalan],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $kuota = KuotaHarian::query()
+            ->where('id_sa_harian', $f['saHarian']->id_sa_harian)
+            ->where('id_pangkalan', $f['p3']->id_pangkalan)
+            ->firstOrFail();
+
+        $this->assertSame('melampaui_standar', $kuota->status_batas);
+
+        $log = AuditLog::query()
+            ->where('tabel_terkait', 'kuota_harian')
+            ->where('id_record', $kuota->id_kuota)
+            ->orderBy('seq')
+            ->get();
+
+        $this->assertCount(2, $log);
+        $this->assertSame('tambah', $log[0]->aksi);
+        $this->assertNull($log[0]->alasan);
+        $this->assertSame('ubah', $log[1]->aksi);
+        $this->assertSame('R3: pangkalan besar melampaui batas standar (usulan 140, total bulan 0)', $log[1]->alasan);
+        $this->assertSame('melampaui_standar', $log[1]->data_baru['status_batas']);
+
+        // Simpan ulang tanpa perubahan tidak boleh menulis audit R3 baru.
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [$f['p3']->id_pangkalan],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, AuditLog::query()
+            ->where('tabel_terkait', 'kuota_harian')
+            ->where('id_record', $kuota->id_kuota)
+            ->count());
+
+        $this->assertSame(1, AuditLog::query()
+            ->where('tabel_terkait', 'kuota_harian')
+            ->where('id_record', $kuota->id_kuota)
+            ->where('alasan', 'R3: pangkalan besar melampaui batas standar (usulan 140, total bulan 0)')
+            ->count());
     }
 
     // =====================================================================
@@ -175,6 +230,18 @@ class PembagianKuotaTest extends TestCase
     {
         $f = $this->siapkanContohLengkap();
 
+        // Pratinjau harus menandai baris ini sebagai `kosong` agar admin tahu wajib diisi.
+        $pratinjau = $this->actingAs($this->admin)
+            ->postJson(route('admin.pembagian.hitung', $f['saHarian']), [
+                'dicentang' => [$f['p5']->id_pangkalan],
+            ]);
+
+        $pratinjau->assertOk()
+            ->assertJsonPath('ringkasan.boleh_simpan', false);
+
+        $baris = collect($pratinjau->json('baris'))->keyBy('id_pangkalan');
+        $this->assertSame('kosong', $baris[$f['p5']->id_pangkalan]['status']);
+
         $response = $this->from(route('admin.pembagian.index'))
             ->actingAs($this->admin)
             ->post(route('admin.pembagian.simpan', $f['saHarian']), [
@@ -182,7 +249,7 @@ class PembagianKuotaTest extends TestCase
             ]);
 
         $response->assertSessionHasErrors('kuota');
-        $this->assertStringContainsString('Isi usulan manual untuk pangkalan PKL-005', session('errors')->first('kuota'));
+        $this->assertStringContainsString('PKL-005 masih berstatus kosong', session('errors')->first('kuota'));
         $this->assertSame(0, KuotaHarian::query()->where('id_sa_harian', $f['saHarian']->id_sa_harian)->count());
     }
 
@@ -313,6 +380,20 @@ class PembagianKuotaTest extends TestCase
                 'dicentang' => [$f['p1']->id_pangkalan],
             ])
             ->assertForbidden();
+    }
+
+    public function test_tombol_lanjut_dari_detail_sa_membawa_sa_harian_terpilih(): void
+    {
+        $f = $this->siapkanContohLengkap();
+        $sa = SuratAlokasi::findOrFail($f['saHarian']->id_sa);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.sa.show', $sa))
+            ->assertOk()
+            ->assertSee('Lanjut: Bagi Kuota')
+            ->assertSee(route('admin.pembagian.index', [
+                'sa_harian' => $f['saHarian']->id_sa_harian,
+            ]));
     }
 
     // =====================================================================

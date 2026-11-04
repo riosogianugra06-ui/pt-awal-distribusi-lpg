@@ -218,9 +218,19 @@
             var keterangan = tr.querySelector('[data-keterangan]');
             if (keterangan) tulisKeterangan(keterangan, b);
 
+            tr.classList.toggle('baris-kosong', b.status === 'kosong');
+
             var input = inputUsulan(tr);
             if (input && !terkunci(tr)) {
                 input.classList.toggle('manual', !!b.manual);
+
+                if (b.status === 'kosong') {
+                    input.setAttribute('aria-invalid', 'true');
+                    input.setAttribute('placeholder', 'Wajib diisi');
+                } else {
+                    input.removeAttribute('aria-invalid');
+                    input.removeAttribute('placeholder');
+                }
             }
         });
 
