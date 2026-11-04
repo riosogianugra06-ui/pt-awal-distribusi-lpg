@@ -42,22 +42,25 @@
 @endphp
 <div id="app">
     <header class="top">
-        <b>Sistem Distribusi Kuota Gas Elpiji</b>
+        <b class="nama-sistem">Sistem Distribusi Kuota Gas Elpiji</b>
         <span class="who">
             @hasSection('lonceng')
                 @yield('lonceng')
             @endif
-            {{ auth()->user()->nama ?? ucfirst($peran) }}
-            <span aria-hidden="true">|</span>
-            <a href="{{ Route::has('profil.kata-sandi') ? route('profil.kata-sandi') : '#' }}">Ganti Kata Sandi</a>
-            <span aria-hidden="true">|</span>
-            <form method="POST" action="{{ Route::has('logout') ? route('logout') : '#' }}" style="display:inline">
-                @csrf
-                <button type="submit" class="linklike">Keluar</button>
-            </form>
+            <span class="nama-user">{{ auth()->user()->nama ?? ucfirst($peran) }}</span>
+            <span class="aksi">
+                <span class="sep" aria-hidden="true">|</span>
+                <a href="{{ Route::has('profil.kata-sandi') ? route('profil.kata-sandi') : '#' }}">Ganti Kata Sandi</a>
+                <span class="sep" aria-hidden="true">|</span>
+                <form method="POST" action="{{ Route::has('logout') ? route('logout') : '#' }}" style="display:inline">
+                    @csrf
+                    <button type="submit" class="linklike">Keluar</button>
+                </form>
+            </span>
         </span>
     </header>
     <div class="shell">
+        @if (count($menu))
         <nav class="side" aria-label="Menu">
             @foreach ($menu as $item)
                 @php $ada = Route::has($item['route']); @endphp
@@ -68,8 +71,11 @@
                 </button>
             @endforeach
         </nav>
+        @endif
         <main class="main">
-            <h1>@yield('judul', 'Beranda')</h1>
+            @sectionMissing('tanpa_judul')
+                <h1>@yield('judul', 'Beranda')</h1>
+            @endif
             @yield('content')
         </main>
     </div>

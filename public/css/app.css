@@ -12,6 +12,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;flex:none}
 .top b{font-size:17px;letter-spacing:.2px}
 .top .who{font-size:14px;display:flex;gap:10px;align-items:center}
+.top .who .aksi{display:inline-flex;gap:10px;align-items:center}
 .top a{color:#fff;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .top .linklike,.top .tombol-keluar{background:none;border:0;color:#fff;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font:inherit;padding:0}
 .top .bel{position:relative;background:none;border:0;color:#fff;cursor:pointer;font:inherit;padding:0;display:inline-flex;align-items:center}
@@ -130,4 +131,12 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   .phone{border-radius:0;border-left:0;border-right:0;box-shadow:none}
   .phonewrap{padding:0}
   .top b{font-size:14px}
+  /* Topbar ponsel: baris 1 nama sistem, baris 2 nama pengguna + aksi */
+  .top{height:auto;flex-wrap:wrap;padding:8px 14px;row-gap:4px}
+  .top .nama-sistem{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .who{width:100%;justify-content:space-between;font-size:13px;white-space:nowrap}
+  .top .who .aksi{display:flex;gap:14px;align-items:center}
+  .top .who .sep{display:none}
+  .main{padding:12px 10px 32px}
+  .phonewrap{margin:0 -10px}
 }

@@ -70,6 +70,7 @@ Route::middleware('auth')->group(function () {
     // Supir
     Route::middleware('role:supir')->prefix('supir')->name('supir.')->group(function () {
         Route::get('/jadwal', [JadwalSayaController::class, 'index'])->name('jadwal');
+        Route::get('/jadwal/{jadwal}', [JadwalSayaController::class, 'show'])->name('jadwal.show')->where('jadwal', '[0-9]+');
     });
 
     // Pemilik

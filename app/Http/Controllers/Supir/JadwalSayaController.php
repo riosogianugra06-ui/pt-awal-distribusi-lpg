@@ -3,16 +3,33 @@
 namespace App\Http\Controllers\Supir;
 
 use App\Http\Controllers\Controller;
-use Illuminate\View\View;
+use App\Models\JadwalRute;
+use Illuminate\Support\Facades\Gate;
 
-/**
- * Placeholder Jadwal Hari Ini (F-06). Implementasi penuh menyusul (lihat
- * docs/09-rencana-sprint-dan-prompt.md Prompt 2.5).
- */
 class JadwalSayaController extends Controller
 {
-    public function index(): View
+    public function index()
     {
-        return view('supir.jadwal');
+        $supir = auth()->user();
+        $armada = $supir->armada;
+
+        $tanggal = now()->toDateString();
+
+        $rute = collect();
+        if ($armada) {
+            $rute = JadwalRute::where('id_armada', $armada->id_armada)
+                ->whereDate('tanggal', $tanggal)
+                ->orderBy('urutan_kunjungan')
+                ->get();
+        }
+
+        return view('supir.jadwal', compact('armada', 'rute', 'tanggal'));
+    }
+
+    public function show(JadwalRute $jadwal)
+    {
+        Gate::authorize('view', $jadwal);
+
+        return view('supir.jadwal_detail', ['jadwal' => $jadwal]);
     }
 }
