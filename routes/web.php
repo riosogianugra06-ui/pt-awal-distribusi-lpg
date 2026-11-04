@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Admin\PangkalanController;
+use App\Http\Controllers\Admin\DataMasterController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\KpiController;
@@ -25,7 +25,18 @@ Route::middleware('auth')->group(function () {
 
     // Admin
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::get('/pangkalan', [PangkalanController::class, 'index'])->name('pangkalan.index');
+        Route::get('/pangkalan', [DataMasterController::class, 'index'])->name('pangkalan.index');
+        Route::post('/pangkalan', [DataMasterController::class, 'storePangkalan'])->name('pangkalan.store');
+        Route::put('/pangkalan/{pangkalan}', [DataMasterController::class, 'updatePangkalan'])->name('pangkalan.update');
+        Route::delete('/pangkalan/{pangkalan}', [DataMasterController::class, 'destroyPangkalan'])->name('pangkalan.destroy');
+
+        Route::post('/supir', [DataMasterController::class, 'storeSupir'])->name('supir.store');
+        Route::put('/supir/{supir}', [DataMasterController::class, 'updateSupir'])->name('supir.update');
+        Route::delete('/supir/{supir}', [DataMasterController::class, 'destroySupir'])->name('supir.destroy');
+
+        Route::post('/armada', [DataMasterController::class, 'storeArmada'])->name('armada.store');
+        Route::put('/armada/{armada}', [DataMasterController::class, 'updateArmada'])->name('armada.update');
+        Route::delete('/armada/{armada}', [DataMasterController::class, 'destroyArmada'])->name('armada.destroy');
     });
 
     // Supir
@@ -36,6 +47,12 @@ Route::middleware('auth')->group(function () {
     // Pemilik
     Route::middleware('role:pemilik')->prefix('pemilik')->name('pemilik.')->group(function () {
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::get('/pengguna', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'index'])->name('pengguna.index');
+        Route::get('/pengguna/tambah', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'create'])->name('pengguna.create');
+        Route::post('/pengguna', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'store'])->name('pengguna.store');
+        Route::post('/pengguna/{pengguna}/aktifkan', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'aktifkan'])->name('pengguna.aktifkan');
+        Route::post('/pengguna/{pengguna}/nonaktifkan', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'nonaktifkan'])->name('pengguna.nonaktifkan');
+        Route::post('/pengguna/{pengguna}/reset', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'reset'])->name('pengguna.reset');
     });
 
     // Admin + Pemilik

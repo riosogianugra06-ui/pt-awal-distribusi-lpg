@@ -79,4 +79,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(AuditLog::class, 'id_user', 'id_user');
     }
+
+    public function jadwalRuteSebagaiSupir()
+    {
+        // not a direct relation defined; used via armada
+    }
 }
+
