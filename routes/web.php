@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Admin\DataMasterController;
+use App\Http\Controllers\Admin\PembagianKuotaController;
 use App\Http\Controllers\Admin\SuratAlokasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\KpiController;
 use App\Http\Controllers\Pemilik\AuditLogController;
+use App\Http\Controllers\Pemilik\PenggunaController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\Supir\JadwalSayaController;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +47,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/sa', [SuratAlokasiController::class, 'store'])->name('sa.store');
         Route::put('/sa/harian/{saHarian}', [SuratAlokasiController::class, 'updateHarian'])->name('sa.harian.update');
         Route::get('/sa/{sa}', [SuratAlokasiController::class, 'show'])->name('sa.show');
+
+        // Pembagian Kuota (US-04). Endpoint hitung hanya pratinjau; simpan
+        // selalu menghitung ulang di server.
+        Route::get('/pembagian', [PembagianKuotaController::class, 'index'])->name('pembagian.index');
+        Route::post('/pembagian/{saHarian}/hitung', [PembagianKuotaController::class, 'hitung'])->name('pembagian.hitung');
+        Route::post('/pembagian/{saHarian}', [PembagianKuotaController::class, 'simpan'])->name('pembagian.simpan');
     });
 
     // Supir
@@ -55,12 +63,12 @@ Route::middleware('auth')->group(function () {
     // Pemilik
     Route::middleware('role:pemilik')->prefix('pemilik')->name('pemilik.')->group(function () {
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit.index');
-        Route::get('/pengguna', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'index'])->name('pengguna.index');
-        Route::get('/pengguna/tambah', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'create'])->name('pengguna.create');
-        Route::post('/pengguna', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'store'])->name('pengguna.store');
-        Route::post('/pengguna/{pengguna}/aktifkan', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'aktifkan'])->name('pengguna.aktifkan');
-        Route::post('/pengguna/{pengguna}/nonaktifkan', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'nonaktifkan'])->name('pengguna.nonaktifkan');
-        Route::post('/pengguna/{pengguna}/reset', [\App\Http\Controllers\Pemilik\PenggunaController::class, 'reset'])->name('pengguna.reset');
+        Route::get('/pengguna', [PenggunaController::class, 'index'])->name('pengguna.index');
+        Route::get('/pengguna/tambah', [PenggunaController::class, 'create'])->name('pengguna.create');
+        Route::post('/pengguna', [PenggunaController::class, 'store'])->name('pengguna.store');
+        Route::post('/pengguna/{pengguna}/aktifkan', [PenggunaController::class, 'aktifkan'])->name('pengguna.aktifkan');
+        Route::post('/pengguna/{pengguna}/nonaktifkan', [PenggunaController::class, 'nonaktifkan'])->name('pengguna.nonaktifkan');
+        Route::post('/pengguna/{pengguna}/reset', [PenggunaController::class, 'reset'])->name('pengguna.reset');
     });
 
     // Admin + Pemilik

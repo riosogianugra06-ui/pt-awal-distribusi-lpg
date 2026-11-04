@@ -15,15 +15,13 @@ use InvalidArgumentException;
  */
 class KuotaRuleEngine
 {
-    public function __construct(private BatasPangkalanService $batas)
-    {
-    }
+    public function __construct(private BatasPangkalanService $batas) {}
 
     /**
      * Hitung kuota akhir untuk satu tanggal SA.
      *
-     * @param array<int, int|string> $idPangkalanDicentang
-     * @param array<int|string, int|string|null> $usulanManual usulan dari admin, kunci = id_pangkalan
+     * @param  array<int, int|string>  $idPangkalanDicentang
+     * @param  array<int|string, int|string|null>  $usulanManual  usulan dari admin, kunci = id_pangkalan
      *
      * @throws InvalidArgumentException bila tidak ada pangkalan yang dicentang
      */
@@ -68,9 +66,10 @@ class KuotaRuleEngine
             $id = (int) $pangkalan->id_pangkalan;
 
             // Jatah mingguan hanya bisa dihitung bila indeks terisi.
-            $jatah = $pangkalan->indeks === null
-                ? null
-                : $this->hitungJatah((string) $pangkalan->indeks, $mingguan);
+            $jatah = $this->jatahMingguan(
+                $pangkalan->indeks === null ? null : (string) $pangkalan->indeks,
+                $mingguan
+            );
 
             $usulan = $this->tentukanUsulan($pangkalan, $jatah, $manual);
 
@@ -106,7 +105,7 @@ class KuotaRuleEngine
     /**
      * Hasil R1: semua pangkalan yang dicentang mendapat kuota 0.
      *
-     * @param array<int, int> $dicentang
+     * @param  array<int, int>  $dicentang
      */
     private function hasilNol(array $dicentang, int $jumlahSa): KuotaHasil
     {
@@ -121,7 +120,7 @@ class KuotaRuleEngine
     /**
      * R2: usulan manual menang; bila tidak ada, hitung dari jatah dan frekuensi.
      *
-     * @param array<int, int> $manual
+     * @param  array<int, int>  $manual
      */
     private function tentukanUsulan(Pangkalan $pangkalan, ?int $jatah, array $manual): ?int
     {
@@ -135,11 +134,7 @@ class KuotaRuleEngine
             return null;
         }
 
-        $frekuensi = max(1, (int) $pangkalan->frekuensi_kirim);
-        $kelipatan = max(1, (int) config('kuota.kelipatan_usulan', 5));
-
-        // usulan awal = ⌊ jatah ÷ frekuensi ÷ 5 ⌋ × 5.
-        return intdiv($jatah, $frekuensi * $kelipatan) * $kelipatan;
+        return $this->usulanAwal($jatah, (int) $pangkalan->frekuensi_kirim);
     }
 
     /**
@@ -186,16 +181,38 @@ class KuotaRuleEngine
 
     /**
      * ROUND(indeks × W) dengan aritmetika integer (tanpa galat float).
+     *
+     * Dipublikasikan agar halaman pratinjau dapat menampilkan jatah pangkalan
+     * yang belum dicentang tanpa menduplikasi rumus R2.
      */
-    private function hitungJatah(string $indeks, int $mingguan): int
+    public function jatahMingguan(?string $indeks, int $mingguan): ?int
     {
+        if ($indeks === null || $indeks === '') {
+            return null;
+        }
+
         $indeksMikro = (int) round(((float) $indeks) * 1_000_000);
 
         return intdiv($indeksMikro * $mingguan + 500_000, 1_000_000);
     }
 
     /**
-     * @param array<int, int|string> $id
+     * Usulan awal R2 = ⌊ jatah ÷ frekuensi ÷ kelipatan ⌋ × kelipatan.
+     */
+    public function usulanAwal(?int $jatah, int $frekuensiKirim): ?int
+    {
+        if ($jatah === null) {
+            return null;
+        }
+
+        $frekuensi = max(1, $frekuensiKirim);
+        $kelipatan = max(1, (int) config('kuota.kelipatan_usulan', 5));
+
+        return intdiv($jatah, $frekuensi * $kelipatan) * $kelipatan;
+    }
+
+    /**
+     * @param  array<int, int|string>  $id
      * @return array<int, int>
      */
     private function normalisasiId(array $id): array
@@ -215,7 +232,7 @@ class KuotaRuleEngine
     }
 
     /**
-     * @param array<int|string, int|string|null> $usulanManual
+     * @param  array<int|string, int|string|null>  $usulanManual
      * @return array<int, int>
      */
     private function normalisasiManual(array $usulanManual): array

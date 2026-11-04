@@ -61,7 +61,8 @@ app/
     Audit/AuditLogger.php             # catat(), hitungHash()
     Audit/AuditChainVerifier.php      # verifikasi()
     Kuota/KuotaRuleEngine.php         # hitungKuota() murni, R1–R6
-    Kuota/PembagianKuotaService.php   # simpan pembagian (transaksi + audit)
+    Kuota/PembagianKuotaService.php   # pratinjau + simpan pembagian (transaksi + audit)
+    Kuota/PratinjauPembagian.php      # DTO data tabel/ringkasan untuk halaman & JSON
     Kuota/BatasPangkalanService.php   # totalBulanBerjalan(), cekBatasPenerima()
     SuratAlokasi/SuratAlokasiService.php
     Jadwal/JadwalRuteService.php
