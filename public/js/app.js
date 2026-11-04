@@ -34,6 +34,14 @@
         });
     });
 
+    // Tombol pembuka <dialog> (mis. "Tambah jumlah" pada detail SA).
+    $$('[data-buka]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var dlg = document.getElementById(btn.dataset.buka);
+            if (dlg && dlg.showModal) dlg.showModal();
+        });
+    });
+
     // Dialog konfirmasi sederhana (Ya/Batal) memakai elemen <dialog> bawaan.
     window.confirmBox = function (msg, onYes) {
         var d = $('#dlg');

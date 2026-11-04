@@ -135,9 +135,12 @@ kontrak bulanan; (4) tanda **Besar**; (5) form tambah/ubah dengan kotak centang 
 Mengubah indeks/frekuensi/penanda besar memunculkan kolom Alasan (wajib).
 
 ### 04 Input SA
-(1) nomor SA, jenis, masa berlaku; (2) jumlah tabung per tanggal (total untuk agen); (3) catatan hari libur = 0, Minggu tidak
+(1) nomor SA, jenis (select: Reguler/Tambahan/Lainnya), masa berlaku; (2) jumlah tabung per tanggal (total untuk agen,
+maksimal 20.000 tabung per tanggal — dicek server dan `input-sa.js`); (3) catatan hari libur = 0, Minggu tidak
 tercantum; (4) total dihitung sistem dicocokkan dengan total dokumen — tidak cocok → `.box.bad` + tombol Simpan nonaktif
 (lihat `04b`); (5) tombol **Lanjut: Bagi Kuota**.
+Detail SA: aksi **Tambah jumlah** membuka dialog alasan yang menampilkan nilai lama, nilai baru, dan selisih (+/−)
+sebelum disimpan, serta jumlah yang sudah dibagi ke pangkalan.
 
 ### 05 Pembagian Kuota (layar utama)
 (1) pilihan tanggal SA; (2) kartu: SA tanggal ini, SA minggu ini, pangkalan penerima "x dari 116", belum terbagi (oranye);

@@ -55,6 +55,8 @@ tr.click{cursor:pointer}
 .box.warn{background:var(--warnbg);border-color:var(--warnline);color:var(--warn)}
 .box div{font-weight:600}
 .box small{display:block;font-weight:400;color:var(--mute)}
+.ringkas-ubah{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:13.5px;display:grid;gap:4px}
+.ringkas-ubah b{font-variant-numeric:tabular-nums}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .stat span{font-size:12.5px;color:var(--mute);display:block}

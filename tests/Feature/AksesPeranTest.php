@@ -45,6 +45,7 @@ class AksesPeranTest extends TestCase
         $admin = $this->buatUser('admin');
 
         $this->actingAs($admin)->get('/admin/pangkalan')->assertOk();
+        $this->actingAs($admin)->get('/admin/sa')->assertOk();
         $this->actingAs($admin)->get('/supir/jadwal')->assertForbidden();
         $this->actingAs($admin)->get('/kpi')->assertOk();
         $this->actingAs($admin)->get('/pemilik/audit-log')->assertForbidden();
@@ -55,6 +56,7 @@ class AksesPeranTest extends TestCase
         $supir = $this->buatUser('supir');
 
         $this->actingAs($supir)->get('/admin/pangkalan')->assertForbidden();
+        $this->actingAs($supir)->get('/admin/sa')->assertForbidden();
         $this->actingAs($supir)->get('/supir/jadwal')->assertOk();
         $this->actingAs($supir)->get('/kpi')->assertForbidden();
         $this->actingAs($supir)->get('/pemilik/audit-log')->assertForbidden();
@@ -65,6 +67,7 @@ class AksesPeranTest extends TestCase
         $pemilik = $this->buatUser('pemilik');
 
         $this->actingAs($pemilik)->get('/admin/pangkalan')->assertForbidden();
+        $this->actingAs($pemilik)->get('/admin/sa')->assertForbidden();
         $this->actingAs($pemilik)->get('/supir/jadwal')->assertForbidden();
         $this->actingAs($pemilik)->get('/kpi')->assertOk();
         $this->actingAs($pemilik)->get('/pemilik/audit-log')->assertOk();
@@ -72,7 +75,7 @@ class AksesPeranTest extends TestCase
 
     public function test_tamu_diarahkan_ke_login_untuk_semua_rute_terproteksi(): void
     {
-        $rute = ['/', '/admin/pangkalan', '/supir/jadwal', '/kpi', '/pemilik/audit-log', '/profil/kata-sandi'];
+        $rute = ['/', '/admin/pangkalan', '/admin/sa', '/admin/sa/create', '/supir/jadwal', '/kpi', '/pemilik/audit-log', '/profil/kata-sandi'];
 
         foreach ($rute as $r) {
             $this->get($r)->assertRedirect('/login');

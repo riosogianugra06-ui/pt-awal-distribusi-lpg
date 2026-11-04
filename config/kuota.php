@@ -10,4 +10,5 @@ return [
     'min_periode_ses' => 3,
     'hari_rasio_ambil' => 30, // jendela KPI rasio ambil & hari penuh
     'bulan_indeks' => 3,      // jendela indeks saran
+    'maks_sa_harian' => 20000, // batas atas jumlah tabung per tanggal pada satu SA
 ];

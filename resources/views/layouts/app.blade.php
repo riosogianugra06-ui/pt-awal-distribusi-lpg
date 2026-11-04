@@ -34,6 +34,11 @@
     $peran = auth()->user()->role ?? 'admin';
     $menu = $menuPeran[$peran] ?? [];
     $routeAktif = Route::currentRouteName();
+    // Sorot menu juga pada sub-halaman modul yang sama (mis. admin.sa.create
+    // tetap menyorot menu admin.sa.index).
+    $prefixRute = static fn (?string $nama): string => $nama === null
+        ? ''
+        : implode('.', array_slice(explode('.', $nama), 0, 2));
 @endphp
 <div id="app">
     <header class="top">
@@ -57,7 +62,7 @@
             @foreach ($menu as $item)
                 @php $ada = Route::has($item['route']); @endphp
                 <button type="button" data-href="{{ $ada ? route($item['route']) : '#' }}"
-                    class="menu-side {{ $routeAktif === $item['route'] ? 'on' : '' }}"
+                    class="menu-side {{ $routeAktif === $item['route'] || $prefixRute($routeAktif) === $prefixRute($item['route']) ? 'on' : '' }}"
                     {{ $ada ? '' : 'disabled' }}>
                     {{ $item['label'] }}
                 </button>

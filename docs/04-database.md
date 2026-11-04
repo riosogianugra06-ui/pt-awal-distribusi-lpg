@@ -95,6 +95,7 @@ Indeks: `area`, `status`.
 | id_sa | FK → surat_alokasi | |
 | tanggal | DATE | dalam periode SA |
 | jumlah_tabung | INT UNSIGNED | 0 = hari libur |
+| keterangan | VARCHAR(100) NULL (+) | catatan baris (mis. nama hari libur), opsional |
 
 Unik: (`id_sa`, `tanggal`). Indeks: `tanggal`.
 **[KONFIRMASI]** Bila dua SA berbeda (Reguler dan Tambahan) bisa memuat tanggal yang sama, halaman pembagian memilih
@@ -213,6 +214,7 @@ Satu baris saja (id = 1) untuk mengunci rantai saat menambah log secara bersamaa
 10. pengalihan
 11. notifikasi_wa
 12. audit_logs, audit_chain_head (+ insert baris id=1)
+13. add_keterangan_to_sa_harian_table (tambahan setelah fondasi: kolom `keterangan` pada `sa_harian`)
 
 ## Seeder
 

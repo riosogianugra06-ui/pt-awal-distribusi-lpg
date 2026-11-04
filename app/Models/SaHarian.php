@@ -16,6 +16,7 @@ class SaHarian extends Model
         'id_sa',
         'tanggal',
         'jumlah_tabung',
+        'keterangan',
     ];
 
     /**

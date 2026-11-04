@@ -18,6 +18,7 @@ return [
     'min_periode_ses'   => 3,
     'hari_rasio_ambil'  => 30,    // jendela KPI rasio ambil & hari penuh
     'bulan_indeks'      => 3,     // jendela indeks saran
+    'maks_sa_harian'    => 20000, // batas atas jumlah tabung per tanggal pada satu SA
 ];
 ```
 
@@ -118,6 +119,7 @@ Kasus tambahan:
 - Header SA: `nomor_sa` (unik), `jenis_sa` (Reguler / Tambahan / lainnya), `periode_awal`, `periode_akhir`, `total_alokasi`
   (angka total **yang tertulis di dokumen**), `tanggal_terima`.
 - Baris harian: tanggal di dalam periode, `jumlah_tabung` integer ≥ 0. Tanggal yang tidak tercantum (Minggu) **tidak diinput**.
+  Batas atas per tanggal `config('kuota.maks_sa_harian')` = **20.000 tabung** (mencegah salah input; dicek di server dan JS).
 - **Validasi total**: Σ jumlah_tabung harian **harus sama** dengan `total_alokasi`. Tidak sama → tidak disimpan, tampilkan selisih.
 - **Penambahan** (SA tidak direvisi, hanya ditambah): admin mengubah jumlah pada satu tanggal dengan alasan wajib.
   `total_alokasi` ikut diperbarui; audit log mencatat nilai lama dan baru. Penurunan jumlah di bawah Σ kuota

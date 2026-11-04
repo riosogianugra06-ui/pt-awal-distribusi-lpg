@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DataMasterController;
+use App\Http\Controllers\Admin\SuratAlokasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\KpiController;
@@ -37,6 +38,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/armada', [DataMasterController::class, 'storeArmada'])->name('armada.store');
         Route::put('/armada/{armada}', [DataMasterController::class, 'updateArmada'])->name('armada.update');
         Route::delete('/armada/{armada}', [DataMasterController::class, 'destroyArmada'])->name('armada.destroy');
+
+        // Input SA (US-03). Urutan penting: /sa/create dan /sa/harian/* sebelum /sa/{sa}.
+        Route::get('/sa', [SuratAlokasiController::class, 'index'])->name('sa.index');
+        Route::get('/sa/create', [SuratAlokasiController::class, 'create'])->name('sa.create');
+        Route::post('/sa', [SuratAlokasiController::class, 'store'])->name('sa.store');
+        Route::put('/sa/harian/{saHarian}', [SuratAlokasiController::class, 'updateHarian'])->name('sa.harian.update');
+        Route::get('/sa/{sa}', [SuratAlokasiController::class, 'show'])->name('sa.show');
     });
 
     // Supir

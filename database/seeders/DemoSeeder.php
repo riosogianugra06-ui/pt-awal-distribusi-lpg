@@ -131,7 +131,7 @@ class DemoSeeder extends Seeder
         // SA demo yang belum dibagi
         $sa = DB::table('surat_alokasi')->insertGetId([
             'nomor_sa' => 'SA-DEMO-NOV-I-2026',
-            'jenis_sa' => 'rutin',
+            'jenis_sa' => 'Reguler',
             'periode_awal' => '2026-11-02',
             'periode_akhir' => '2026-11-07',
             'total_alokasi' => 18480,
@@ -158,7 +158,7 @@ class DemoSeeder extends Seeder
             $period = Carbon::create(2026, $m, 1);
             $saHist = DB::table('surat_alokasi')->insertGetId([
                 'nomor_sa' => 'SA-HIST-' . $period->format('Ym') . '-' . uniqid(),
-                'jenis_sa' => 'rutin',
+                'jenis_sa' => 'Reguler',
                 'periode_awal' => $period->copy()->startOfMonth()->format('Y-m-d'),
                 'periode_akhir' => $period->copy()->endOfMonth()->format('Y-m-d'),
                 'total_alokasi' => 100000,
