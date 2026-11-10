@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('judul', 'Beranda') — {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/favicon-192.png') }}">
 </head>
 <body>
 @php
@@ -42,7 +44,10 @@
 @endphp
 <div id="app">
     <header class="top">
-        <b class="nama-sistem">Sistem Distribusi Kuota Gas Elpiji</b>
+        <span class="brand">
+            <img src="{{ asset('images/logo-pt-awal-putih.png') }}" alt="Logo PT. Awal Sejahtera Mandiri" class="logo-top">
+            <b class="nama-sistem">Sistem Distribusi Kuota Gas Elpiji</b>
+        </span>
         <span class="who">
             @hasSection('lonceng')
                 @yield('lonceng')

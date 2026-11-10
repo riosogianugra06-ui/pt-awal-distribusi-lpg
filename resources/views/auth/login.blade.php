@@ -1,11 +1,12 @@
 @extends('layouts.guest')
 
-@section('judul', 'Masuk ke Sistem')
+@section('judul', 'Masuk')
 
 @section('content')
     <div class="login" role="form" aria-label="Form login">
-        <h2>Masuk ke Sistem</h2>
-        <p>PT. Awal Sejahtera Mandiri</p>
+        <img src="{{ asset('images/logo-pt-awal.png') }}" alt="Logo PT. Awal Sejahtera Mandiri" class="logo-login">
+        <h2>Selamat Datang</h2>
+        <p>Sistem Distribusi Kuota Elpiji · PT. Awal Sejahtera Mandiri</p>
 
         @if ($errors->any())
             <div class="err" role="alert">{{ $errors->first() }}</div>
@@ -21,5 +22,6 @@
             </label>
             <button class="btn" type="submit">Masuk</button>
         </form>
+        <p class="note" style="margin:14px 0 0">Gunakan akun yang diberikan oleh admin.</p>
     </div>
 @endsection
