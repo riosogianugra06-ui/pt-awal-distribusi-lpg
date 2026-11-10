@@ -57,6 +57,39 @@ class PenggunaPemilikTest extends TestCase
         $reset->assertSessionHas('password_sementara');
     }
 
+    public function test_reset_kata_sandi_menghapus_sesi_aktif_pengguna(): void
+    {
+        $pemilik = User::factory()->create(['role' => 'pemilik', 'status' => 'aktif']);
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
+        $this->buatSesi($admin);
+
+        $response = $this->actingAs($pemilik)->post(route('pemilik.pengguna.reset', $admin));
+
+        $response->assertRedirect(route('pemilik.pengguna.index'));
+        $this->assertDatabaseMissing('sessions', ['user_id' => $admin->id_user]);
+    }
+
+    public function test_nonaktifkan_menghapus_sesi_aktif_dan_menolak_nonaktifkan_diri_sendiri(): void
+    {
+        $pemilik = User::factory()->create(['role' => 'pemilik', 'status' => 'aktif']);
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
+        $this->buatSesi($admin);
+
+        $response = $this->actingAs($pemilik)->post(route('pemilik.pengguna.nonaktifkan', $admin), ['alasan' => 'mutasi']);
+
+        $response->assertRedirect(route('pemilik.pengguna.index'));
+        $this->assertDatabaseHas('users', ['id_user' => $admin->id_user, 'status' => 'nonaktif']);
+        $this->assertDatabaseMissing('sessions', ['user_id' => $admin->id_user]);
+
+        $this->buatSesi($pemilik);
+
+        $this->actingAs($pemilik)
+            ->post(route('pemilik.pengguna.nonaktifkan', $pemilik))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', ['id_user' => $pemilik->id_user, 'status' => 'aktif']);
+    }
+
     public function test_admin_nonaktif_tidak_bisa_login(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'nonaktif']);
@@ -68,5 +101,18 @@ class PenggunaPemilikTest extends TestCase
 
         $response->assertStatus(302);
         $this->assertGuest();
+    }
+
+    /** Menyisipkan satu baris sesi login milik pengguna. */
+    private function buatSesi(User $user): void
+    {
+        DB::table('sessions')->insert([
+            'id' => 'sesi-'.$user->id_user.'-'.uniqid(),
+            'user_id' => $user->id_user,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'phpunit',
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ]);
     }
 }

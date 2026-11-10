@@ -45,6 +45,10 @@ class PenggunaController extends Controller
 
     public function nonaktifkan(Request $request, User $pengguna): RedirectResponse
     {
+        if ((int) $request->user()->id_user === (int) $pengguna->id_user) {
+            abort(403, 'Anda tidak dapat menonaktifkan akun sendiri.');
+        }
+
         $this->service->ubahStatus($request->user(), $pengguna, 'nonaktif', $request->input('alasan'));
 
         return redirect()->route('pemilik.pengguna.index')->with('status', 'Akun dinonaktifkan.');

@@ -82,6 +82,7 @@ class DataMasterController extends Controller
 
     public function updateSupir(SupirRequest $request, User $supir): RedirectResponse
     {
+        $this->pastikanAkunSupir($supir);
         $this->service->simpanSupir($request->user(), $request->validated(), $supir);
 
         return redirect()->route('admin.pangkalan.index', ['tab' => 'supir'])->with('status', 'Data supir berhasil diperbarui.');
@@ -89,9 +90,22 @@ class DataMasterController extends Controller
 
     public function destroySupir(Request $request, User $supir): RedirectResponse
     {
+        $this->pastikanAkunSupir($supir);
         $this->service->nonaktifkanSupir($request->user(), $supir, $request->input('alasan'));
 
         return redirect()->route('admin.pangkalan.index', ['tab' => 'supir'])->with('status', 'Data supir dinonaktifkan/dihapus sesuai riwayat.');
+    }
+
+    /**
+     * Endpoint data master supir hanya boleh menyentuh akun berperan supir.
+     * Akun admin/pemilik yang tidak sengaja tertangkap route binding diperlakukan
+     * seolah tidak ada agar tidak bisa diubah atau dinonaktifkan dari sini.
+     */
+    private function pastikanAkunSupir(User $supir): void
+    {
+        if ($supir->role !== 'supir') {
+            abort(404);
+        }
     }
 
     public function storeArmada(ArmadaRequest $request): RedirectResponse

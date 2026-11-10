@@ -185,4 +185,72 @@ class DataMasterTest extends TestCase
         $response->assertRedirect(route('admin.pangkalan.index', ['tab' => 'supir']));
         $this->assertDatabaseHas('users', ['username' => 'supir1', 'role' => 'supir']);
     }
+
+    public function test_endpoint_supir_menolak_akun_pemilik_dan_admin_lain(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
+
+        foreach ([['pemilik', 'pemilik.uji'], ['admin', 'admin.lain']] as [$role, $username]) {
+            $target = User::factory()->create([
+                'role' => $role,
+                'username' => $username,
+                'status' => 'aktif',
+            ]);
+            $namaAsli = $target->nama;
+
+            $this->actingAs($admin)->put(route('admin.supir.update', $target), [
+                'nama' => 'Nama Diubah',
+                'username' => $username,
+                'status' => 'nonaktif',
+            ])->assertNotFound();
+
+            $this->assertDatabaseHas('users', [
+                'id_user' => $target->id_user,
+                'nama' => $namaAsli,
+                'username' => $username,
+                'role' => $role,
+                'status' => 'aktif',
+            ]);
+
+            $this->actingAs($admin)->delete(route('admin.supir.destroy', $target))->assertNotFound();
+
+            $this->assertDatabaseHas('users', [
+                'id_user' => $target->id_user,
+                'nama' => $namaAsli,
+                'username' => $username,
+                'role' => $role,
+                'status' => 'aktif',
+            ]);
+            $this->assertDatabaseMissing('audit_logs', [
+                'tabel_terkait' => 'users',
+                'id_record' => $target->id_user,
+            ]);
+        }
+    }
+
+    public function test_hapus_supir_tanpa_riwayat_berhasil_bukan_error_500(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
+        $supir = User::factory()->create(['role' => 'supir', 'status' => 'aktif']);
+
+        $response = $this->actingAs($admin)->delete(route('admin.supir.destroy', $supir));
+
+        $response->assertRedirect(route('admin.pangkalan.index', ['tab' => 'supir']));
+        $this->assertDatabaseMissing('users', ['id_user' => $supir->id_user]);
+    }
+
+    public function test_armada_hanya_menerima_id_supir_dengan_role_supir(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
+
+        $response = $this->actingAs($admin)->from(route('admin.pangkalan.index'))->post(route('admin.armada.store'), [
+            'nama_armada' => 'Armada Uji',
+            'nopol' => 'B 9999 XX',
+            'kapasitas' => 3000,
+            'id_supir' => $admin->id_user,
+        ]);
+
+        $response->assertSessionHasErrors('id_supir');
+        $this->assertDatabaseMissing('armada', ['nama_armada' => 'Armada Uji']);
+    }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\JadwalRute;
+use App\Policies\JadwalRutePolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;

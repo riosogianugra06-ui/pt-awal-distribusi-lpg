@@ -42,6 +42,10 @@ class PenggunaService
 
     public function ubahStatus(User $aktor, User $pengguna, string $status, ?string $alasan = null): User
     {
+        if ($status === 'nonaktif' && (int) $aktor->id_user === (int) $pengguna->id_user) {
+            throw new \InvalidArgumentException('Anda tidak dapat menonaktifkan akun sendiri.');
+        }
+
         return DB::transaction(function () use ($aktor, $pengguna, $status, $alasan) {
             $lama = [
                 'nama' => $pengguna->nama,
@@ -51,6 +55,12 @@ class PenggunaService
             ];
             $pengguna->status = $status;
             $pengguna->save();
+
+            if ($status === 'nonaktif') {
+                // Sesi yang sudah login tidak boleh tetap berlaku setelah dinonaktifkan.
+                DB::table('sessions')->where('user_id', $pengguna->id_user)->delete();
+            }
+
             $this->auditLogger->catat($aktor, 'users', $pengguna->id_user, 'ubah', $lama, [
                 'nama' => $pengguna->nama,
                 'username' => $pengguna->username,
@@ -72,6 +82,10 @@ class PenggunaService
             ];
             $pengguna->password = $passwordSementara;
             $pengguna->save();
+
+            // Sesi lama harus berakhir agar kata sandi lama tidak tetap aktif.
+            DB::table('sessions')->where('user_id', $pengguna->id_user)->delete();
+
             $this->auditLogger->catat($aktor, 'users', $pengguna->id_user, 'ubah', $lama, [
                 'username' => $pengguna->username,
                 'role' => $pengguna->role,

@@ -228,7 +228,7 @@ class DataMasterService
         if ($supir->realisasi()->exists()) {
             return true;
         }
-        if ($supir->jadwalRuteAsSupirExists($supir->id_user)) {
+        if ($this->jadwalRuteAsSupirExists($supir->id_user)) {
             return true;
         }
 

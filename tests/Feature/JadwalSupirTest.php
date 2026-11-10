@@ -204,9 +204,14 @@ class JadwalSupirTest extends TestCase
             'urutan_kunjungan' => 1,
         ]);
 
+        $kode1 = $k1->pangkalan->kode_pangkalan;
+        $kode2 = $k2->pangkalan->kode_pangkalan;
+        $this->assertNotSame($kode1, $kode2);
+
         $response = $this->actingAs($this->supir)->get('/supir/jadwal');
 
-        $response->assertSee('1.');
-        $response->assertDontSee('2.');
+        $response->assertSee($kode1);
+        $response->assertDontSee($kode2);
+        $response->assertDontSee('Armada Lain');
     }
 }

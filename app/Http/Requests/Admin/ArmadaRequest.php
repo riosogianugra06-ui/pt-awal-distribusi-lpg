@@ -26,7 +26,7 @@ class ArmadaRequest extends FormRequest
             'nopol' => ['required', 'string', 'max:15', Rule::unique('armada', 'nopol')->ignore($id, 'id_armada')],
             'kapasitas' => ['required', 'integer', 'min:0'],
             'status' => ['nullable', 'in:aktif,nonaktif'],
-            'id_supir' => ['nullable', 'integer', Rule::exists('users', 'id_user')],
+            'id_supir' => ['nullable', 'integer', Rule::exists('users', 'id_user')->where('role', 'supir')],
         ];
 
         $idSupir = $this->input('id_supir');
@@ -56,6 +56,7 @@ class ArmadaRequest extends FormRequest
             'nopol.unique' => 'Nomor polisi sudah digunakan.',
             'kapasitas.required' => 'Kapasitas wajib diisi.',
             'kapasitas.integer' => 'Kapasitas harus berupa angka bulat.',
+            'id_supir.exists' => 'Supir tidak ditemukan atau akun tersebut bukan berperan supir.',
         ];
     }
 }
