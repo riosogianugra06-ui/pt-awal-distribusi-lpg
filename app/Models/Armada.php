@@ -15,6 +15,7 @@ class Armada extends Model
     protected $fillable = [
         'nama_armada',
         'nopol',
+        'area',
         'kapasitas',
         'id_supir',
         'status',

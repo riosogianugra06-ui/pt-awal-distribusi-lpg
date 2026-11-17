@@ -7,23 +7,20 @@ use App\Models\Pangkalan;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class DataMasterService
 {
-    public function __construct(private AuditLogger $auditLogger)
-    {
-    }
+    public function __construct(private AuditLogger $auditLogger) {}
 
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public function simpanPangkalan(User $actor, array $data, ?Pangkalan $pangkalan = null): Pangkalan
     {
         return DB::transaction(function () use ($actor, $data, $pangkalan) {
             $isNew = $pangkalan === null;
             if ($isNew) {
-                $pangkalan = new Pangkalan();
+                $pangkalan = new Pangkalan;
             }
 
             $lama = $isNew ? null : $pangkalan->getAttributes();
@@ -54,7 +51,7 @@ class DataMasterService
     }
 
     /**
-     * @param array<string, mixed> $attributes
+     * @param  array<string, mixed>  $attributes
      */
     private function setPangkalanAttributes(Pangkalan $pangkalan, array $data): void
     {
@@ -82,7 +79,7 @@ class DataMasterService
     }
 
     /**
-     * @param array<string, mixed>|null $lama
+     * @param  array<string, mixed>|null  $lama
      */
     private function perluAlasanPangkalan(?array $lama, Pangkalan $baru): bool
     {
@@ -108,7 +105,7 @@ class DataMasterService
     }
 
     /**
-     * @param array<string, mixed> $attr
+     * @param  array<string, mixed>  $attr
      * @return array<string, mixed>
      */
     private function mapPangkalanAudit(array $attr): array
@@ -148,19 +145,20 @@ class DataMasterService
         if ($pangkalan->pengalihanDiterima()->exists()) {
             return true;
         }
+
         // juga cek relasi lain jika ada via notifikasi
         return false;
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public function simpanSupir(User $actor, array $data, ?User $supir = null): User
     {
         return DB::transaction(function () use ($actor, $data, $supir) {
             $isNew = $supir === null;
             if ($isNew) {
-                $supir = new User();
+                $supir = new User;
                 $supir->role = 'supir';
                 $supir->status = $data['status'] ?? 'aktif';
             }
@@ -244,19 +242,24 @@ class DataMasterService
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public function simpanArmada(User $actor, array $data, ?Armada $armada = null): Armada
     {
         return DB::transaction(function () use ($actor, $data, $armada) {
             $isNew = $armada === null;
             if ($isNew) {
-                $armada = new Armada();
+                $armada = new Armada;
             }
             $lama = $isNew ? null : $armada->getAttributes();
 
             $armada->nama_armada = $data['nama_armada'];
             $armada->nopol = $data['nopol'];
+            if (array_key_exists('area', $data) && $data['area'] !== null && $data['area'] !== '') {
+                $armada->area = $data['area'];
+            } else {
+                $armada->area = null;
+            }
             $armada->kapasitas = (int) $data['kapasitas'];
             if (array_key_exists('status', $data)) {
                 $armada->status = $data['status'];
@@ -276,7 +279,7 @@ class DataMasterService
     }
 
     /**
-     * @param array<string, mixed> $attr
+     * @param  array<string, mixed>  $attr
      * @return array<string, mixed>
      */
     private function mapArmadaAudit(array $attr): array
@@ -284,6 +287,7 @@ class DataMasterService
         return [
             'nama_armada' => $attr['nama_armada'] ?? null,
             'nopol' => $attr['nopol'] ?? null,
+            'area' => $attr['area'] ?? null,
             'kapasitas' => isset($attr['kapasitas']) ? (int) $attr['kapasitas'] : null,
             'id_supir' => $attr['id_supir'] ?? null,
             'status' => $attr['status'] ?? null,

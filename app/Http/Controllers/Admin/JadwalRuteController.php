@@ -54,7 +54,7 @@ class JadwalRuteController extends Controller
 
         $tersedia = $pilihanArmada === null
             ? collect()
-            : $this->service->kuotaTersedia($tanggal);
+            : $this->service->kuotaTersedia($tanggal, $pilihanArmada->area);
 
         return view('admin.jadwal.index', compact(
             'opsiTanggal',

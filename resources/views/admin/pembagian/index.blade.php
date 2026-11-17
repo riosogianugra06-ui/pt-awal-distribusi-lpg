@@ -4,8 +4,6 @@
 
 @section('content')
     <div class="tags">
-        <span class="tag">UC-04</span>
-        <span class="tag">FR-03</span>
         <span class="tag">RBR R1&ndash;R6</span>
     </div>
 

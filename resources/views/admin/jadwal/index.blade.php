@@ -3,11 +3,6 @@
 @section('judul', 'Penjadwalan Rute Harian')
 
 @section('content')
-    <div class="tags">
-        <span class="tag">UC-05</span>
-        <span class="tag">FR-04</span>
-    </div>
-
     @if (session('status'))
         <div class="ok" role="status" style="margin-bottom:10px">{{ session('status') }}</div>
     @endif
@@ -47,7 +42,14 @@
 
             <div class="f">
                 Supir
-                <p style="margin:4px 0 12px">{{ $pilihanArmada->supir->nama ?? 'Belum ditugaskan' }}</p>
+                <p style="margin:4px 0 12px">
+                    {{ $pilihanArmada->supir->nama ?? 'Belum ditugaskan' }}
+                    @if ($pilihanArmada->area)
+                        <span class="mute">&mdash; Area layanan: {{ $pilihanArmada->area }}</span>
+                    @else
+                        <span class="mute">&mdash; Area layanan: semua area</span>
+                    @endif
+                </p>
             </div>
 
             <noscript>
@@ -138,9 +140,15 @@
             </p>
 
             <div class="row">
-                <b>Kuota tersedia</b>
+                <b>Kuota tersedia{{ $pilihanArmada->area ? ' — '.$pilihanArmada->area : '' }}</b>
                 <span class="mute">Hanya kuota &gt; 0 yang belum masuk rute mana pun.</span>
             </div>
+
+            @if (! $pilihanArmada->area)
+                <p class="note">
+                    Armada ini belum memiliki area layanan; semua area ditampilkan. Atur area di Data Master.
+                </p>
+            @endif
 
             @if ($tersedia->isEmpty())
                 <p class="mute">Tidak ada kuota yang bisa ditambahkan pada tanggal ini.</p>

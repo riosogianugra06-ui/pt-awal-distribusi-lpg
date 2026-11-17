@@ -3,11 +3,6 @@
 @section('judul', 'Detail SA '.$sa->nomor_sa)
 
 @section('content')
-    <div class="tags">
-        <span class="tag">UC-03</span>
-        <span class="tag">FR-03</span>
-    </div>
-
     {{-- Data statis dari server untuk skrip halaman (tanpa inline script, sesuai CSP). --}}
     <script type="application/json" id="data-sa-detail">@json(['maks' => $maksHarian])</script>
 

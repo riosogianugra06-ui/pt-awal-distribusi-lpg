@@ -9,6 +9,7 @@ use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\KpiController;
 use App\Http\Controllers\Pemilik\AuditLogController;
 use App\Http\Controllers\Pemilik\PenggunaController;
+use App\Http\Controllers\PrediksiController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\Supir\JadwalSayaController;
 use Illuminate\Support\Facades\Route;
@@ -87,6 +88,7 @@ Route::middleware('auth')->group(function () {
     // Admin + Pemilik
     Route::middleware('role:admin,pemilik')->group(function () {
         Route::get('/kpi', [KpiController::class, 'index'])->name('kpi.index');
+        Route::get('/prediksi', [PrediksiController::class, 'index'])->name('prediksi.index');
     });
 });
 

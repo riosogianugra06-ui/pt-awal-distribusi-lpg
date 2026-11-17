@@ -71,6 +71,7 @@ Indeks: `area`, `status`.
 | id_armada | BIGINT UNSIGNED PK AI | |
 | nama_armada | VARCHAR(50) | |
 | nopol | VARCHAR(15) UNIQUE | |
+| area | VARCHAR(50) NULL (+) | area layanan, mis. `Area 1`; NULL = semua area |
 | kapasitas | INT UNSIGNED | tabung |
 | id_supir | BIGINT UNSIGNED NULL UNIQUE FK → users.id_user | role harus `supir` |
 | status | ENUM('aktif','nonaktif') DEFAULT 'aktif' | |

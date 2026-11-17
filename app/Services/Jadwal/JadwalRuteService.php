@@ -60,16 +60,24 @@ class JadwalRuteService
 
     /**
      * Kuota > 0 pada tanggal tersebut yang belum masuk rute mana pun.
+     * Bila $area diisi, hanya kuota milik pangkalan di area itu yang tampil.
      *
      * @return Collection<int, KuotaHarian>
      */
-    public function kuotaTersedia(string $tanggal): Collection
+    public function kuotaTersedia(string $tanggal, ?string $area = null): Collection
     {
         return KuotaHarian::query()
             ->with('pangkalan')
             ->whereDate('tanggal', $tanggal)
             ->where('kuota_tabung', '>', 0)
             ->whereDoesntHave('jadwalRute')
+            ->when(
+                $area !== null && $area !== '',
+                static fn ($query) => $query->whereHas(
+                    'pangkalan',
+                    static fn ($pangkalan) => $pangkalan->where('area', $area)
+                )
+            )
             ->orderBy('id_pangkalan')
             ->get();
     }
@@ -158,6 +166,8 @@ class JadwalRuteService
                 $petaKuota,
                 $tgl
             );
+
+            $this->validasiAreaArmada($armada, $semua, $petaKuota);
 
             // Data lama harus diambil sebelum urutan sementara dipasang.
             $dataLama = $ruteLama
@@ -320,6 +330,43 @@ class JadwalRuteService
 
             return ['dihapus' => 1, 'dirapikan' => $dirapikan];
         });
+    }
+
+    /**
+     * Armada dengan area layanan hanya boleh mengangkut kuota pangkalan di area itu.
+     * Armada tanpa area tetap boleh melayani semua area (perilaku lama).
+     *
+     * @param  array<int, int>  $idKuota
+     * @param  Collection<int, KuotaHarian>  $petaKuota
+     */
+    private function validasiAreaArmada(Armada $armada, array $idKuota, Collection $petaKuota): void
+    {
+        $areaArmada = $armada->area;
+
+        if ($areaArmada === null || $areaArmada === '') {
+            return;
+        }
+
+        foreach ($idKuota as $id) {
+            /** @var KuotaHarian|null $kuota */
+            $kuota = $petaKuota->get($id);
+
+            if ($kuota === null || $kuota->pangkalan === null) {
+                continue;
+            }
+
+            $areaPangkalan = (string) $kuota->pangkalan->area;
+
+            if ($areaPangkalan !== (string) $areaArmada) {
+                throw new InvalidArgumentException(sprintf(
+                    '%s berada di %s, sedangkan %s melayani %s.',
+                    $kuota->pangkalan->kode_pangkalan,
+                    $areaPangkalan === '' ? 'area tanpa nama' : $areaPangkalan,
+                    $armada->nama_armada,
+                    $areaArmada
+                ));
+            }
+        }
     }
 
     /**

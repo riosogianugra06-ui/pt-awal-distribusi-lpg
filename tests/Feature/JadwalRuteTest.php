@@ -369,11 +369,110 @@ class JadwalRuteTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_kuota_tersedia_armada_area_hanya_area_sendiri(): void
+    {
+        $this->siapkanKuota(
+            ['PKL-001' => 100, 'PKL-002' => 200],
+            ['PKL-002' => 'Area 2']
+        );
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        $response = $this->actingAs($this->admin)->get(route('admin.jadwal.index', [
+            'tanggal' => '2026-08-24',
+            'armada' => $armada->id_armada,
+        ]));
+
+        $response->assertOk()
+            ->assertSeeText('Kuota tersedia — Area 1')
+            ->assertSeeText('Area layanan: Area 1')
+            ->assertSeeText('PKL-001')
+            ->assertDontSeeText('PKL-002');
+    }
+
+    public function test_simpan_menolak_kuota_dari_area_lain(): void
+    {
+        $f = $this->siapkanKuota(
+            ['PKL-002' => 200],
+            ['PKL-002' => 'Area 2']
+        );
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        $response = $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.simpan', ['tanggal' => '2026-08-24']), [
+                'id_armada' => $armada->id_armada,
+                'tambah' => [$f['kuota']['PKL-002']->id_kuota],
+            ]);
+
+        $response->assertSessionHasErrors('jadwal');
+        $this->assertSame(
+            'PKL-002 berada di Area 2, sedangkan Armada 1 melayani Area 1.',
+            session('errors')->first('jadwal')
+        );
+        $this->assertDatabaseCount('jadwal_rute', 0);
+    }
+
+    public function test_armada_tanpa_area_tetap_bisa_melayani_semua_area(): void
+    {
+        $f = $this->siapkanKuota(
+            ['PKL-001' => 100, 'PKL-002' => 200],
+            ['PKL-002' => 'Area 2']
+        );
+        $armada = $this->armada('Armada 1', 'B 9001 UJI');
+
+        $this->actingAs($this->admin)->get(route('admin.jadwal.index', [
+            'tanggal' => '2026-08-24',
+            'armada' => $armada->id_armada,
+        ]))
+            ->assertOk()
+            ->assertSeeText('Armada ini belum memiliki area layanan; semua area ditampilkan. Atur area di Data Master.')
+            ->assertSeeText('PKL-001')
+            ->assertSeeText('PKL-002');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.simpan', ['tanggal' => '2026-08-24']), [
+                'id_armada' => $armada->id_armada,
+                'tambah' => [
+                    $f['kuota']['PKL-001']->id_kuota,
+                    $f['kuota']['PKL-002']->id_kuota,
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, JadwalRute::query()->count());
+    }
+
+    public function test_armada_request_menolak_area_yang_tidak_dipakai_pangkalan(): void
+    {
+        Pangkalan::create([
+            'kode_pangkalan' => 'PKL-001',
+            'nama_pangkalan' => 'Pangkalan PKL-001',
+            'alamat' => 'Alamat PKL-001',
+            'area' => 'Area 1',
+            'no_wa' => '6281234567801',
+            'kontrak_bulanan' => null,
+            'indeks' => null,
+            'frekuensi_kirim' => 3,
+            'pangkalan_besar' => false,
+            'status' => 'aktif',
+        ]);
+
+        $response = $this->actingAs($this->admin)->post(route('admin.armada.store'), [
+            'nama_armada' => 'Armada Uji',
+            'nopol' => 'B 9999 XX',
+            'area' => 'Area 9',
+            'kapasitas' => 3000,
+        ]);
+
+        $response->assertSessionHasErrors('area');
+        $this->assertDatabaseMissing('armada', ['nama_armada' => 'Armada Uji']);
+    }
+
     /**
      * @param  array<string, int>  $kuotaPerKode
+     * @param  array<string, string>  $areaPerKode
      * @return array{saHarian: SaHarian, kuota: array<string, KuotaHarian>}
      */
-    private function siapkanKuota(array $kuotaPerKode): array
+    private function siapkanKuota(array $kuotaPerKode, array $areaPerKode = []): array
     {
         $sa = $this->buatSa([
             '2026-08-24' => max(1, array_sum($kuotaPerKode)),
@@ -389,7 +488,7 @@ class JadwalRuteTest extends TestCase
                 'kode_pangkalan' => $kode,
                 'nama_pangkalan' => 'Pangkalan '.$kode,
                 'alamat' => 'Alamat '.$kode,
-                'area' => 'Area 1',
+                'area' => $areaPerKode[$kode] ?? 'Area 1',
                 'no_wa' => '62812345678'.str_pad((string) $nomor, 2, '0', STR_PAD_LEFT),
                 'kontrak_bulanan' => null,
                 'indeks' => null,
@@ -444,11 +543,12 @@ class JadwalRuteTest extends TestCase
         return $sa;
     }
 
-    private function armada(string $nama, string $nopol): Armada
+    private function armada(string $nama, string $nopol, ?string $area = null): Armada
     {
         return Armada::create([
             'nama_armada' => $nama,
             'nopol' => $nopol,
+            'area' => $area,
             'kapasitas' => 1000,
             'id_supir' => null,
             'status' => 'aktif',
