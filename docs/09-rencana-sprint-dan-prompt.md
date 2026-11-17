@@ -6,14 +6,15 @@ coba di browser → `git commit`. Jangan lompat langkah; modul belakang bergantu
 Jadwal mengikuti proposal: Sprint 1 (21 Okt–3 Nov), Sprint 2 (4–17 Nov), Sprint 3 (18 Nov–1 Des), Sprint 4 (2–10 Des),
 UAT 11–17 Des, Expo 18 Des 2026.
 
-| Langkah | Isi | PJ utama |
-|---|---|---|
-| 0 | Persiapan lingkungan (manual) | Semua |
-| 1.1–1.7 | Fondasi, database, login & RBAC, audit log, data master, akun, data demo | Ariel, Fikri, Rio |
-| 2.1–2.5 | Input SA, mesin RBR, pembagian kuota, jadwal rute, jadwal supir | Rio, Fikri |
-| 3.1–3.3 | WhatsApp, konfirmasi realisasi, pengalihan | Rio |
-| 4.1–4.5 | KPI, prediksi SES, audit log & verifikasi, rekap, pengujian terpadu | Rio, Fikri, Ariel |
-| 5 | Deploy (lihat `11-deploy-hosting.md`) | Semua |
+| Langkah | Isi | PJ utama | Status (17 Nov 2026) |
+|---|---|---|---|
+| 0 | Persiapan lingkungan (manual) | Semua | ✅ |
+| 1.1–1.7 | Fondasi, database, login & RBAC, audit log, data master (backend), akun, data demo | Ariel, Fikri, Rio | ✅ (tampilan Data Master → 3.4) |
+| 2.1–2.5 | Input SA, mesin RBR, pembagian kuota, jadwal rute, jadwal supir | Rio, Fikri | ✅ |
+| 2.6–2.8 | Armada per area, data dummy Agustus–Oktober, rute otomatis | Rio | 2.6 ✅ · 2.7 ✅ · 2.8 ⏳ |
+| 3.1–3.4 | WhatsApp, konfirmasi realisasi, realisasi & pengalihan, tampilan Data Master | Rio, Ariel, Fikri | ⏳ |
+| 4.1–4.5 | KPI, prediksi SES, audit log & verifikasi, rekap, pengujian terpadu | Fikri, Ariel, Rio | 4.2 ✅ · lainnya ⏳ |
+| 5 | Deploy (lihat `11-deploy-hosting.md`) | Semua | ⏳ |
 
 ---
 
@@ -296,53 +297,231 @@ urut urutan_kunjungan, layout supir satu kolom, terbaca di 360 px.
 Feature test: supir A tidak melihat jadwal supir B; akses langsung URL jadwal supir B -> 403.
 ```
 
-**Review Sprint 2**: input SA baru, bagi kuota SA demo November dan cek PKL-001 s.d. PKL-003 sesuai rumus di docs/03
+**Review Sprint 2**: input SA baru lewat menu Input SA, bagi kuota dan cek PKL-001 s.d. PKL-003 sesuai rumus di docs/03
 (PKL-001 usulan 25, PKL-002 dipotong 125, PKL-003 besar 140); susun rute;
 login sebagai supir di ponsel (atau mode responsif browser 360 px).
 
 ---
 
-## SPRINT 3
+## SPRINT 2 — Lanjutan (penyesuaian setelah review, 17 Nov 2026)
 
-### Prompt 3.1 — WhatsApp Gateway
+Perubahan rencana setelah review Sprint 2:
+
+- **Armada melayani satu area.** Kolom `armada.area` ditambahkan; Jadwal Rute hanya menampilkan dan menerima pangkalan
+  di area armada.
+- **Rute dibuat otomatis** dari hasil pembagian kuota. Pangkalan yang mendapat jatah pasti diantar, sehingga admin tidak
+  lagi mencentang pangkalan di Jadwal Rute; admin cukup memeriksa dan mengatur urutan kunjungan.
+- **Data dummy** diganti dengan riwayat lengkap Agustus–Oktober 2026 (`DataDummyTigaBulanSeeder`), tabel `users` tidak disentuh.
+- **Tanpa library CDN.** CSP hanya mengizinkan script dari `'self'`, jadi grafik dibuat sebagai SVG yang dirender Blade
+  di server (seperti halaman Prediksi), bukan Chart.js.
+- **Tampilan Data Master** ternyata belum dibuat (backend sudah ada); dikerjakan di Prompt 3.4.
+- **Label kode dokumen** (UC-xx, FR-xx) dihapus dari tampilan; sistem tidak boleh terlihat seperti demo.
+
+### Prompt 2.6 — Armada per area ✅ selesai
 
 ```text
-Baca docs/08-notifikasi-whatsapp.md seluruhnya.
-Buat interface WhatsAppGateway, LogGateway, FonnteGateway, PesanTemplate, job KirimNotifikasiWa (tries 3, backoff 30 dan 120,
-gagal permanen tanpa retry), dan NotifikasiWaController (Kirim Notifikasi untuk satu tanggal/armada, Kirim Ulang per pesan,
-endpoint JSON status untuk polling tiap 10 detik). Binding gateway berdasarkan config('whatsapp.driver').
-Jadwalkan queue:work --stop-when-empty tiap menit di routes/console.php.
-Token tidak boleh tercatat di mana pun. Feature test dengan Http::fake() untuk sukses, gagal permanen, timeout, kirim ulang.
+Perbaikan: satu armada melayani satu area pada Jadwal Rute. Baca AGENTS.md, docs/03 (jadwal rute), docs/04-database.md.
+1. Migrasi BARU: kolom armada.area string(50) nullable setelah nopol; perbarui model Armada dan docs/04-database.md.
+2. ArmadaRequest: area nullable|string|max:50 dan harus salah satu area pangkalan aktif; DataMasterService menyimpan area.
+3. JadwalRuteService::kuotaTersedia($tanggal, ?$area) memfilter area; simpan() menolak pangkalan di luar area armada dengan pesan
+   "PKL-xxx berada di Area X, sedangkan Armada N melayani Area Y." Armada tanpa area: semua area.
+4. Halaman Jadwal Rute menampilkan "Area layanan: Area N".
+5. DataDummyTigaBulanSeeder mengisi area Armada 1–4 = Area 1–4.
+6. Hapus label <span class="tag">UC-xx/FR-xx</span> di semua view (kecuali resources/views/dev/).
+7. Test filter area, penolakan beda area, armada tanpa area, validasi area.
 ```
+
+Data lokal yang sudah ada: isi area lewat menu Data Master (setelah Prompt 3.4) atau SQL
+`UPDATE armada SET area = 'Area 1' WHERE nama_armada = 'Armada 1';` (dst. untuk Armada 2–4).
+
+### Prompt 2.7 — Data dummy tiga bulan ✅ selesai
+
+`database/seeders/DataDummyTigaBulanSeeder.php` merombak semua data **kecuali tabel `users`** menjadi data dummy
+Agustus–Oktober 2026: 116 pangkalan (PKL-001 s.d. PKL-006 sama dengan Tabel C.1 SRS, total indeks = 1), 4 armada
+(Armada N → Area N, supir1–supir4), 13 dokumen SA Senin–Sabtu (17 Agustus = 0, libur nasional), kuota dihitung dengan
+`KuotaRuleEngine`, jadwal per area, realisasi, pengalihan, dan log WhatsApp; audit log dan rantainya dimulai ulang.
+
+```text
+php artisan db:seed --class=DataDummyTigaBulanSeeder
+```
+
+Peringatan: seeder ini **menghapus semua SA** (termasuk SA yang diinput manual untuk tes). Jangan jalankan `DemoSeeder`
+bila akun pengguna ingin dipertahankan, karena DemoSeeder membuat ulang akun selain pemilik.
+
+### Prompt 2.8 — Rute otomatis dari pembagian kuota
+
+```text
+Perubahan alur: rute dibuat otomatis dari hasil pembagian kuota (prasyarat: kolom armada.area sudah ada).
+Baca AGENTS.md, docs/03 (pembagian kuota dan jadwal rute), JadwalRuteService, PembagianKuotaService, JadwalRuteController,
+view admin/jadwal/index.blade.php, tests/Feature/JadwalRuteTest.php dan PembagianKuotaTest.php.
+Jangan ubah migrasi atau modul lain di luar yang disebut.
+
+1. JadwalRuteService::sinkronkanDariKuota(User $aktor, string $tanggal): array
+   - Untuk setiap kuota_harian tanggal itu dengan kuota_tabung > 0 yang belum punya jadwal: buat jadwal_rute ke armada AKTIF
+     yang area-nya sama dengan area pangkalan; urutan_kunjungan = urutan berikutnya pada armada itu (berdasarkan kode_pangkalan
+     untuk penambahan sekaligus). Jika area punya lebih dari satu armada aktif, pilih armada dengan muatan (Σ kuota) terkecil.
+   - Kuota yang menjadi 0 atau tidak ada lagi: hapus jadwalnya, KECUALI jadwal itu sudah punya realisasi atau notifikasi WA
+     berstatus terkirim (biarkan, laporkan sebagai peringatan). Rapatkan ulang urutan 1..N per armada.
+   - Pangkalan yang areanya tidak punya armada aktif: jangan dibuat jadwalnya; kembalikan daftar ini sebagai "belum terjadwal".
+   - Catat setiap jadwal yang dibuat/dihapus dengan AuditLogger (seperti simpan/hapus jadwal saat ini), alasan
+     "Rute otomatis dari pembagian kuota". Semua dalam transaksi; kunci armada seperti simpan() saat ini.
+
+2. PembagianKuotaService::simpan(): setelah kuota tersimpan, panggil sinkronkanDariKuota() untuk tanggal itu di dalam transaksi
+   yang sama. Pesan sukses menyebut jumlah pangkalan yang masuk rute dan peringatan bila ada yang belum terjadwal.
+
+3. Halaman Jadwal Rute:
+   - Hapus bagian "Kuota tersedia" beserta kotak centang dan proses simpan berdasarkan centang.
+   - Tampilkan rute armada terpilih (urutan, pangkalan, area, kuota, status WhatsApp) dengan panah naik/turun untuk mengatur
+     urutan dan tombol "Simpan Urutan" (hanya mengubah urutan_kunjungan, dicatat audit log).
+   - Tampilkan "Area layanan: Area N" di samping supir.
+   - Jika ada pangkalan belum terjadwal (area tanpa armada), tampilkan .box.warn "Area X belum punya armada" berisi daftarnya,
+     dengan pilihan armada aktif manual khusus untuk pangkalan tersebut (validasi server: hanya kuota yang belum terjadwal).
+   - Tombol "Hapus dari rute" dihapus untuk pangkalan biasa (pangkalan berjatah wajib diantar).
+   - Tanpa inline script/onclick (CSP); JS di public/js.
+
+4. Test:
+   - Simpan pembagian → setiap kuota > 0 otomatis punya jadwal di armada sesuai area; tidak ada jadwal untuk kuota 0.
+   - Simpan ulang dengan kuota satu pangkalan menjadi 0 → jadwalnya terhapus dan urutan dirapatkan;
+     pangkalan baru → masuk rute. Jadwal yang sudah punya realisasi/WA terkirim tidak diubah.
+   - Area tanpa armada → pangkalan muncul di daftar "belum terjadwal" dan bisa dimasukkan manual ke armada lain.
+   - Simpan Urutan mengubah urutan dan tercatat di audit log; urutan tetap unik 1..N.
+   - Halaman Jadwal Rute tidak lagi menampilkan "Kuota tersedia".
+   Sesuaikan test lama yang memakai alur centang. Jalankan php artisan test (semua lolos).
+   Tulis ringkasan file yang diubah dan test lama yang disesuaikan.
+```
+
+**Review lanjutan Sprint 2**: input SA lewat menu Input SA, simpan pembagian kuota, lalu buka Jadwal Rute dan pilih
+Armada 1–4 bergantian: setiap armada berisi pangkalan areanya sendiri tanpa dicentang.
+
+---
+
+## SPRINT 3
+
+Prasyarat: Prompt 2.8 (rute otomatis) selesai dan di-commit.
+
+### Prompt 3.1 — Notifikasi WhatsApp
+
+```text
+Prompt 3.1 — Notifikasi WhatsApp jadwal pengiriman. Baca AGENTS.md dan docs/08-notifikasi-whatsapp.md SELURUHNYA,
+serta JadwalRuteService (rute sekarang dibuat otomatis dari pembagian kuota). Jangan ubah migrasi.
+
+1. App\Services\WhatsApp: interface WhatsAppGateway, HasilKirim, LogGateway (menulis ke log, selalu berhasil),
+   FonnteGateway (sesuai docs/08: POST https://api.fonnte.com/send, header Authorization token, form target/message/countryCode "62",
+   timeout 15 detik). Binding di AppServiceProvider berdasarkan config('whatsapp.driver') (default 'log').
+   Token HANYA dibaca dari config/env; JANGAN pernah tercatat di log, respons_gateway, pesan galat, atau audit log.
+2. PesanTemplate: template "Jadwal kirim" dan "Tambahan kuota" persis seperti docs/08, tanggal format Indonesia
+   (mis. "Rabu, 18 November 2026"), kode + nama pangkalan, jumlah tabung, nopol, nama supir.
+3. Job KirimNotifikasiWa($idNotif): queue database, $tries = 3, backoff [30, 120], delay bertahap 2–5 detik antar pesan.
+   Gagal jaringan/timeout → retry. Gagal permanen ('target invalid', 'token invalid', 'insufficient quota') → status gagal tanpa retry.
+   Setelah percobaan habis → failed() set gagal. Simpan status_kirim, waktu_kirim, percobaan, id_pesan_gateway,
+   respons_gateway ringkas (tanpa token).
+4. NotifikasiWaService + Admin\NotifikasiWaController:
+   - Kirim Notifikasi untuk satu armada pada satu tanggal, dan "Kirim Notifikasi Semua Armada" untuk satu tanggal.
+     Buat baris notifikasi_wa (menunggu) di dalam transaksi HANYA untuk jadwal yang belum punya notifikasi terkirim/menunggu,
+     lalu dispatch job setelah commit.
+   - Jika kuota_harian berubah SETELAH notifikasi terkirim (updated_at kuota > waktu_kirim), tandai di halaman
+     "Kuota berubah setelah notifikasi" dan ikutkan pangkalan itu pada Kirim Notifikasi berikutnya (pesan baru).
+   - Kirim Ulang per pesan berstatus gagal: reset ke menunggu dan dispatch ulang.
+   - Endpoint JSON status per tanggal/armada untuk polling tiap 10 detik.
+   - Semua aksi admin dicatat audit log (tanpa isi token).
+5. Halaman Jadwal Rute: tombol Kirim Notifikasi (armada terpilih) dan Kirim Notifikasi Semua Armada, kolom Status WhatsApp
+   (pill Menunggu/Terkirim/Gagal), tombol Kirim Ulang pada baris gagal, polling di public/js/jadwal-rute.js (tanpa inline script).
+6. routes/console.php: jadwalkan queue:work --stop-when-empty setiap menit (withoutOverlapping).
+7. Feature test dengan Http::fake(): sukses, gagal permanen tanpa retry, timeout di-retry, kirim ulang, tidak ada duplikasi saat
+   tombol ditekan dua kali, token tidak muncul di database/log, hanya admin yang boleh mengirim (pemilik/supir 403).
+   Jalankan php artisan test (semua lolos). Tulis ringkasan dan cara menjalankan queue di lokal Windows.
+```
+
+Cek: `WA_DRIVER=log`, jalankan `php artisan queue:work` di terminal kedua, tekan Kirim Notifikasi → status Terkirim dan
+isi pesan muncul di `storage/logs/laravel.log`.
 
 ### Prompt 3.2 — Konfirmasi realisasi oleh supir
 
 ```text
-Baca US-07 dan docs/03-aturan-bisnis.md bagian 5. Desain: docs/ui/screenshot/07b-supir-konfirmasi-realisasi-360px.png.
-Buat Supir\KonfirmasiRealisasiController + RealisasiService:
-- form konfirmasi (centang tanda tangan surat jalan, jumlah terkirim, sisa dihitung otomatis di JS public/js/konfirmasi.js);
-- server: policy (jadwal milik supir, tanggal hari ini), ttd wajib, 0 <= terkirim <= kuota, belum pernah dikonfirmasi;
-- simpan realisasi + audit log dalam transaksi; bila sisa > 0 kirim Notification database SisaKuotaTersedia ke semua admin aktif;
-- lonceng notifikasi di topbar admin menampilkan jumlah belum dibaca.
-Feature test untuk seluruh kriteria US-07.
+Prompt 3.2 — Konfirmasi realisasi oleh supir. Baca AGENTS.md, US-07 di docs/02, docs/03-aturan-bisnis.md bagian 5,
+desain docs/ui/screenshot/07b-supir-konfirmasi-realisasi-360px.png, dan view supir/jadwal_detail.blade.php
+(tombol Konfirmasi saat ini disabled). Jangan ubah migrasi.
+
+1. Supir\KonfirmasiRealisasiController + App\Services\Realisasi\RealisasiService.
+2. Form di jadwal_detail: centang "Tanda tangan surat jalan sudah ada", input "Tabung terkirim", sisa dihitung otomatis
+   di public/js/konfirmasi.js; tombol Kirim Realisasi nonaktif sampai tanda tangan dicentang. Layar 360 px, satu kolom.
+3. Server (wajib, jangan hanya JS): jadwal milik supir yang login (policy, selain itu 403), tanggal jadwal = hari ini,
+   ttd_surat_jalan wajib true, 0 <= terkirim <= kuota_tabung, belum pernah dikonfirmasi (kedua kali ditolak).
+   Simpan realisasi (sisa_kuota = kuota − terkirim, waktu_konfirmasi, status 'dikonfirmasi', id_user supir) + audit log
+   dalam satu transaksi (kunci baris jadwal).
+4. Bila sisa > 0: kirim Notification database SisaKuotaTersedia ke semua admin aktif berisi "PKL-xxx sisa N tabung".
+5. Topbar admin: lonceng menampilkan jumlah notifikasi belum dibaca; klik membuka daftar notifikasi dan menandainya terbaca.
+6. Setelah terkonfirmasi, halaman jadwal supir menampilkan status "Sudah dikonfirmasi" + jumlah terkirim, tanpa form.
+7. Feature test seluruh kriteria US-07: berhasil (125/120 → sisa 5), 130 ditolak, −1/abc ditolak, tanpa ttd ditolak,
+   konfirmasi kedua ditolak, jadwal supir lain 403, jadwal bukan hari ini ditolak, notifikasi admin terkirim bila sisa > 0
+   dan tidak terkirim bila sisa 0, audit log tercatat.
+Jalankan php artisan test (semua lolos). Tulis ringkasan.
 ```
+
+Cek: login supir1 di ponsel/360 px, konfirmasi 120 dari 125; login admin → lonceng menampilkan "sisa 5 tabung".
 
 ### Prompt 3.3 — Realisasi (admin) dan pengalihan
 
 ```text
-Baca US-08 dan docs/03-aturan-bisnis.md bagian 6, serta "08 Realisasi dan Pengalihan" di docs/07-antarmuka.md.
-Desain: docs/ui/screenshot/08-admin-realisasi-pengalihan.png dan 08b-admin-pengalihan-melampaui-batas.png, wireframe 08, prototipe SCREENS.pengalihan.
-Buat:
-1. Admin\RealisasiController: daftar realisasi per tanggal, koreksi dengan alasan (status dikoreksi, audit log).
-2. Admin\PengalihanController + PengalihanService: daftar sisa tersedia, endpoint JSON cek batas penerima,
-   simpan pengalihan (validasi ulang di server, transaksi, audit log), lalu antrekan WhatsApp tambahan_kuota ke penerima.
-Gunakan BatasPangkalanService untuk perhitungan batas.
-Feature test memakai contoh di docs/03 bagian 6 (aman 120+5, ditolak 122+5), sisa tersedia, penerima != asal, lintas area boleh,
-pangkalan besar tidak dibatasi tetapi diberi label.
+Prompt 3.3 — Realisasi (admin) dan pengalihan. Baca AGENTS.md, US-08 di docs/02, docs/03-aturan-bisnis.md bagian 6,
+"08 Realisasi dan Pengalihan" di docs/07, desain docs/ui/screenshot/08-admin-realisasi-pengalihan.png dan
+08b-admin-pengalihan-melampaui-batas.png, wireframe 08, prototipe SCREENS.pengalihan. Jangan ubah migrasi.
+
+1. Admin\RealisasiController: daftar realisasi per tanggal (pangkalan, armada, kuota, terkirim, sisa, status, waktu);
+   koreksi terkirim dengan alasan wajib (status 'dikoreksi', sisa dihitung ulang, audit log nilai lama/baru/alasan,
+   tidak boleh membuat sisa negatif atau lebih kecil dari yang sudah dialihkan).
+2. Admin\PengalihanController + App\Services\Realisasi\PengalihanService:
+   - Daftar sisa tersedia per tanggal (sisa realisasi − yang sudah dialihkan).
+   - Endpoint JSON cek batas penerima memakai BatasPangkalanService: jumlah 1..sisa, penerima ≠ asal, lintas area boleh,
+     penerima reguler ≤ 125/hari dan ≤ 2.900/bulan (termasuk pengalihan masuk), pangkalan besar tidak dibatasi tetapi diberi label.
+   - Simpan pengalihan: validasi ulang di server, transaksi + kunci baris, audit log, lalu antrekan WhatsApp
+     jenis 'tambahan_kuota' ke penerima (pakai NotifikasiWaService dari Prompt 3.1).
+3. Halaman "Realisasi & Pengalihan" (route yang dipakai menu sidebar) sesuai desain; pesan "Melampaui batas" seperti 08b.
+   JS di public/js/pengalihan.js, tanpa inline script.
+4. Feature test: contoh docs/03 bagian 6 (penerima 120 + 5 aman, 122 + 5 ditolak), bulan 2.895 + 5 aman dan 2.896 + 5 ditolak,
+   jumlah > sisa ditolak, jumlah 0 ditolak, penerima = asal ditolak, lintas area boleh, pangkalan besar tidak dibatasi,
+   koreksi tanpa alasan ditolak, WhatsApp tambahan_kuota diantrekan, audit log tercatat, hanya admin (pemilik/supir 403).
+Jalankan php artisan test (semua lolos). Tulis ringkasan.
 ```
 
-**Review Sprint 3**: set `WA_DRIVER=fonnte` dengan nomor uji, kirim jadwal, cek WhatsApp masuk; konfirmasi realisasi 120 dari 125;
-alihkan 5 tabung; cek audit log.
+### Prompt 3.4 — Tampilan Data Master
+
+```text
+Prompt 3.4 — Tampilan halaman Data Master (backend sudah ada sejak Prompt 1.5, kerjakan HANYA tampilannya).
+Baca: AGENTS.md, US-02 di docs/02, docs/07-antarmuka.md bagian "03 Data Master" dan aturan implementasi tampilan,
+desain docs/ui/screenshot/03-admin-data-master.png, wireframe 03, prototipe SCREENS.master.
+Pelajari DataMasterController, DataMasterService, PangkalanRequest, SupirRequest, ArmadaRequest, route admin.pangkalan.*,
+admin.supir.*, admin.armada.*, dan tests/Feature/DataMasterTest.php. Jangan ubah aturan validasi, service, migrasi,
+atau modul lain; jika butuh perubahan backend, laporkan dulu alasannya.
+
+Ganti isi resources/views/admin/pangkalan/index.blade.php (saat ini "belum diimplementasikan") dengan:
+1. Tab Pangkalan | Supir | Armada (parameter ?tab=).
+2. Tab Pangkalan: pencarian kode/nama, filter area, tombol Tambah Pangkalan; tabel kode, nama, area, no. WhatsApp,
+   indeks (6 desimal), frekuensi kirim/minggu, kontrak bulanan, badge "Besar", status, aksi Ubah/Hapus; paginasi 25
+   (pertahankan parameter cari/area/tab).
+3. Form tambah/ubah pangkalan: kode, nama, alamat, area, no. WhatsApp, kontrak bulanan, indeks, frekuensi kirim,
+   centang Pangkalan Besar, status. Saat mengubah, kolom Alasan muncul dan wajib bila indeks, frekuensi kirim, atau
+   penanda besar berubah (JS di public/js/data-master.js; validasi tetap di server).
+   Dukung query ?ubah=<id_pangkalan>&indeks=<nilai> untuk membuka form ubah dengan indeks terisi (dipakai KPI
+   "Pakai indeks saran"); alasan tetap wajib.
+4. Tab Supir: nama, username, no. telepon, armada yang dipegang, status; tambah/ubah (password wajib saat tambah,
+   opsional saat ubah); hapus.
+5. Tab Armada: nama armada, nopol, kapasitas, AREA LAYANAN, supir, status; tambah/ubah dengan pilihan area (dari area
+   pangkalan aktif) dan supir yang belum memegang armada (supir armada itu sendiri tetap muncul saat ubah); hapus.
+6. Hapus memakai dialog konfirmasi komponen yang ada (bukan confirm() browser); tampilkan pesan status dari session.
+7. Setiap form: @csrf, @method PUT/DELETE, label untuk setiap input, pesan galat di bawah kolom (warna --bad), old() dipertahankan
+   dan form yang gagal otomatis terbuka lagi. Tanpa inline script/onclick; data awal JS via
+   <script type="application/json" id="data-halaman">. Format angka Indonesia. Tabel di dalam .tw (bisa digulir) di layar < 860 px.
+
+Test tests/Feature/DataMasterTampilanTest.php: admin membuka tiap tab (200), pemilik/supir 403; pencarian "PKL-005";
+filter area; 116 pangkalan → 5 halaman; validasi gagal menampilkan pesan dan isian lama; form ubah memuat kolom Alasan;
+badge "Besar"; tab Armada menampilkan dan menyimpan area layanan; ?ubah=&indeks= membuka form terisi.
+Jalankan php artisan test (semua lolos). Tulis ringkasan file dan asumsi.
+```
+
+**Review Sprint 3**: set `WA_DRIVER=fonnte` dengan nomor WhatsApp anggota kelompok, simpan pembagian kuota (rute terbentuk
+otomatis), kirim notifikasi, cek WhatsApp masuk; konfirmasi realisasi 120 dari 125; alihkan 5 tabung; cek audit log;
+atur area armada dan ubah indeks pangkalan dari Data Master.
 
 ---
 
@@ -351,57 +530,94 @@ alihkan 5 tabung; cek audit log.
 ### Prompt 4.1 — KPI dashboard
 
 ```text
-Baca US-10, docs/03-aturan-bisnis.md bagian 7, dan "09 KPI Dashboard" di docs/07-antarmuka.md.
-Desain: docs/ui/screenshot/09-kpi-dashboard.png, wireframe 09, prototipe SCREENS.kpi.
-Buat KpiService (query agregat efisien, tanpa N+1) dan KpiController untuk admin+pemilik:
-kartu ringkasan, realisasi per area (Chart.js), tabel per pangkalan (rasio ambil 30 hari, hari penuh x dari y,
-indeks saran 3 bulan vs indeks sekarang, status Normal/Lewat), filter tanggal dan area. Tombol "Pakai indeks saran" hanya untuk admin,
-membuka form ubah pangkalan terisi indeks saran (simpan tetap lewat form dengan alasan).
-Data untuk grafik dikirim via <script type="application/json">, JS di public/js/kpi.js.
-Unit test KpiServiceTest dengan contoh 470/475 = 98,9% dan hari penuh 3 dari 4. Halaman harus tampil < 3 detik dengan data demo.
+Prompt 4.1 — KPI Dashboard. Baca AGENTS.md, US-10 di docs/02, docs/03-aturan-bisnis.md bagian 7, "09 KPI Dashboard" di docs/07,
+desain docs/ui/screenshot/09-kpi-dashboard.png, wireframe 09, prototipe SCREENS.kpi. Jangan ubah migrasi.
+
+1. App\Services\Kpi\KpiService (query agregat efisien, tanpa N+1; data hanya dari realisasi berstatus dikonfirmasi/dikoreksi):
+   - Ringkasan untuk rentang tanggal + area: total kuota terjadwal, total terkirim, total sisa, jumlah dan total pengalihan,
+     realisasi per area.
+   - Per pangkalan: rasio ambil 30 hari terakhir (Σ terkirim ÷ Σ kuota, 1 desimal), hari penuh "x dari y hari kirim",
+     indeks saran 3 bulan (Σ terkirim pangkalan ÷ Σ terkirim semua pangkalan, 6 desimal) di samping indeks sekarang,
+     status "Lewat" bila ada hari terkirim + pengalihan masuk > 125 atau bulan > 2.900 (reguler), selain itu "Normal".
+     Tanpa skor atau peringkat otomatis. Parameter jendela dari config/kuota.php.
+2. KpiController (admin + pemilik) mengganti halaman "belum diimplementasikan": filter tanggal dan area, kartu ringkasan,
+   grafik realisasi per area sebagai SVG yang dirender Blade di server (JANGAN pakai Chart.js atau library CDN karena CSP
+   hanya mengizinkan script dari 'self'), tabel per pangkalan dengan pencarian dan paginasi.
+   Tombol "Pakai indeks saran" HANYA untuk admin, menuju form ubah pangkalan Data Master (?ubah=<id>&indeks=<saran>);
+   penyimpanan tetap lewat form dengan alasan.
+3. Unit test KpiServiceTest: kuota [125,125,100,125] terkirim [125,120,100,125] → 98,9% dan "3 dari 4"; indeks saran sama
+   dengan hitungan manual 6 desimal; status Lewat/Normal; filter area. Feature test: admin/pemilik 200, supir 403,
+   tombol "Pakai indeks saran" tidak tampil untuk pemilik, halaman dengan data dummy tampil < 3 detik.
+Jalankan php artisan test (semua lolos). Tulis ringkasan.
 ```
 
-### Prompt 4.2 — Prediksi SES
+### Prompt 4.2 — Prediksi SES ✅ selesai
 
-```text
-Baca US-11 dan docs/03-aturan-bisnis.md bagian 8 SANGAT teliti.
-Langkah 1: tulis tests/Unit/SesServiceTest.php memakai SEMUA angka contoh (F tiap periode, MAPE, prediksi, alpha terbaik 0,1,
-MAPE MA3 3,0739, data kurang dari 3 periode). Pastikan gagal.
-Langkah 2: implementasikan SesService (ses, mape, gridAlpha, movingAverage3, deretAktual per pangkalan per periode bulanan/mingguan
-dari realisasi + pengalihan masuk, hanya periode yang sudah selesai).
-Langkah 3: PrediksiController + halaman sesuai docs/07 bagian 10 (desain: docs/ui/screenshot/10-prediksi-ses.png, wireframe 10, prototipe SCREENS.ses) (pilih pangkalan, periode, alpha, grafik aktual vs prediksi, kartu prediksi,
-MAPE terpilih, alpha terbaik, MAPE MA3, pesan data belum cukup). Prediksi tidak menyimpan dan tidak mengubah kuota.
-```
+Sudah dikerjakan dengan ketentuan final berikut (lihat `app/Services/Prediksi/SesService.php`, `tests/Unit/SesServiceTest.php`,
+`tests/Feature/PrediksiTest.php`):
+
+- Rumus F(t+1) = α·X(t) + (1 − α)·F(t) dengan F(1) = X(1); α awal/default **0,5**.
+- α dicoba 0,1–0,9; α dengan MAPE terkecil ditampilkan sebagai α terbaik (seri → α terkecil) + tombol "Pakai α terbaik".
+- MAPE untuk t = 2..n (lewati X(t) = 0) dengan kategori Lewis: < 10% Sangat baik, < 20% Baik, ≤ 50% Cukup, > 50% Buruk.
+- Pembanding Moving Average 3 periode (butuh ≥ 4 periode); data < 3 periode → "Data belum cukup untuk prediksi".
+- X(t) = realisasi + pengalihan masuk per periode selesai; grafik SVG server-side; hasil hanya referensi.
 
 ### Prompt 4.3 — Halaman audit log dan verifikasi
 
 ```text
-Baca US-12 dan "12 Audit Log" di docs/07-antarmuka.md.
-Desain: docs/ui/screenshot/12-pemilik-audit-log-valid.png dan 12b-pemilik-audit-log-terputus.png, wireframe 12, prototipe SCREENS.audit.
-Buat Pemilik\AuditLogController: tabel audit log (filter tanggal/pengguna/tabel, paginasi 50, ringkasan lama -> baru),
-tombol Verifikasi Rantai yang memanggil AuditChainVerifier dan menampilkan hasil hijau/merah serta menyorot baris pertama yang putus.
-Tampilkan juga isi baris terakhir file anchor. Test: hanya pemilik; hasil valid dan hasil terputus tampil benar.
+Prompt 4.3 — Halaman audit log dan verifikasi. Baca AGENTS.md, US-12 di docs/02, "12 Audit Log" di docs/07,
+desain docs/ui/screenshot/12-pemilik-audit-log-valid.png dan 12b-pemilik-audit-log-terputus.png, wireframe 12,
+prototipe SCREENS.audit. Pakai AuditChainVerifier yang sudah ada; jangan ubah AuditLogger atau migrasi.
+
+1. Pemilik\AuditLogController mengganti halaman "belum diimplementasikan": tabel audit log (seq, waktu, pengguna, tabel,
+   aksi, ringkasan nilai lama → baru, alasan, hash disingkat dengan kelas .hash), filter tanggal/pengguna/tabel, paginasi 50.
+   Tidak ada tombol ubah/hapus.
+2. Tombol "Verifikasi Rantai" (POST + CSRF): tampilkan .box.ok "Rantai valid: seluruh N catatan cocok." atau
+   .box.bad "Rantai terputus pada baris #n: <alasan>" dan sorot baris itu (arahkan ke halaman paginasi yang memuatnya).
+3. Tampilkan isi baris terakhir file anchor (config('audit.anchor_path')) bila ada.
+4. Test: hanya pemilik (admin/supir 403); hasil valid tampil; setelah baris dimanipulasi langsung di DB (dalam test)
+   hasil terputus tampil dengan nomor baris yang benar; filter bekerja; tidak ada route ubah/hapus audit log.
+Jalankan php artisan test (semua lolos). Tulis ringkasan.
 ```
 
 ### Prompt 4.4 — Rekap bulanan
 
 ```text
-Baca US-13 dan docs/03-aturan-bisnis.md bagian 9. Buat RekapBulananService dan Admin\RekapController yang mengunduh CSV
-(pemisah titik koma, UTF-8 BOM) sesuai kolom di docs. Pakai streamed response. Test: jumlah di CSV sama dengan KpiService
-untuk bulan yang sama, waktu < 10 detik dengan data demo.
+Prompt 4.4 — Rekap bulanan. Baca AGENTS.md, US-13 di docs/02, docs/03-aturan-bisnis.md bagian 9. Jangan ubah migrasi.
+
+1. App\Services\Kpi\RekapBulananService memakai perhitungan yang SAMA dengan KpiService (jangan menghitung ulang dengan rumus lain).
+2. Admin\RekapController:
+   - GET /admin/rekap (name admin.rekap.index): halaman pilih bulan + tombol Unduh, dengan gaya seperti Data Master.
+   - GET /admin/rekap/unduh?bulan=YYYY-MM (name admin.rekap.unduh): StreamedResponse CSV, pemisah titik koma, UTF-8 BOM,
+     nama file rekap-YYYY-MM.csv, kolom: kode_pangkalan; nama; area; hari_kirim; total_kuota; total_terkirim; total_sisa;
+     pengalihan_keluar; pengalihan_masuk; rasio_ambil_persen (format 98,9).
+   - Ubah menu sidebar "Rekap Bulanan" agar menuju admin.rekap.index. Validasi bulan (format YYYY-MM, tidak di masa depan).
+   - Unduhan dicatat audit log (siapa, bulan apa).
+3. Test: hanya admin (pemilik/supir 403); CSV memiliki BOM dan header benar; angka sama dengan KpiService untuk bulan yang sama;
+   bulan tanpa data menghasilkan CSV berisi header saja; waktu < 10 detik dengan data dummy; teks berbahaya di nama pangkalan
+   tidak memecah kolom CSV (di-escape dengan benar).
+Jalankan php artisan test (semua lolos). Tulis ringkasan.
 ```
 
 ### Prompt 4.5 — Pengujian terpadu dan pengerasan
 
 ```text
-Baca docs/10-pengujian.md dan checklist di docs/06-keamanan.md bagian 6.
-1. Pastikan setiap kriteria penerimaan US-01 s.d. US-14 punya test; tambahkan yang belum ada.
-2. Tambahkan test input berbahaya: <script> di nama pangkalan tampil ter-escape; SQL injection di pencarian tidak berefek;
-   POST tanpa CSRF ditolak 419.
-3. Cek N+1 query di halaman daftar (gunakan with()) dan tambahkan index bila perlu.
-4. Jalankan seluruh test dan laporkan hasilnya dalam tabel per fitur.
+Prompt 4.5 — Pengujian terpadu dan pengerasan. Baca AGENTS.md, docs/10-pengujian.md, checklist docs/06-keamanan.md bagian 6.
 Jangan mengubah aturan bisnis.
+
+1. Pastikan setiap kriteria penerimaan US-01 s.d. US-14 punya test; tambahkan yang belum ada.
+2. Test input berbahaya: <script> di nama pangkalan tampil ter-escape di semua halaman yang menampilkannya;
+   SQL injection di semua kolom pencarian tidak berefek; POST tanpa CSRF ditolak 419; GET ke route ubah/hapus 405.
+3. Cek N+1 query di semua halaman daftar (pakai with()); tambahkan index lewat migrasi BARU bila perlu.
+4. Cari sisa teks pengembangan yang tampil ke pengguna ("belum diimplementasikan", "demo", "prototipe", "UC-", "FR-")
+   di luar folder resources/views/dev/ dan laporkan.
+5. Perbarui docs/03, docs/04, docs/07 agar sesuai sistem sekarang: rute otomatis dari pembagian kuota, armada per area,
+   seeder DataDummyTigaBulanSeeder, prediksi SES dengan α awal 0,5 dan kategori MAPE.
+6. Jalankan seluruh test dan laporkan hasilnya dalam tabel per fitur (jumlah test, lolos/gagal).
 ```
+
+**Review Sprint 4**: KPI Oktober 2026 per area; prediksi PKL-001; verifikasi rantai audit log (hijau); unduh rekap Oktober
+dan cocokkan totalnya dengan KPI; seluruh test lolos.
 
 ---
 
