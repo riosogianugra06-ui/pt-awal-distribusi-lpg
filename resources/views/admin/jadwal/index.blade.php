@@ -78,13 +78,6 @@
                         @php
                             $kuota = $jadwal->kuotaHarian;
                             $notif = $jadwal->notifikasiWa->first();
-                            $waTerkirim = $jadwal->notifikasiWa->contains(
-                                static fn ($barisNotif) => $barisNotif->status_kirim === 'terkirim'
-                            );
-                            $bolehHapus = $jadwal->realisasi === null && ! $waTerkirim;
-                            $alasanTidakHapus = $jadwal->realisasi !== null
-                                ? 'Jadwal sudah punya realisasi.'
-                                : ($waTerkirim ? 'Notifikasi WhatsApp sudah terkirim.' : null);
                         @endphp
                         <tr data-baris-jadwal>
                             <td class="c">
@@ -109,20 +102,6 @@
                                     aria-label="Naikkan {{ $kuota->pangkalan->kode_pangkalan }}">&uarr;</button>
                                 <button type="button" class="link" data-turun
                                     aria-label="Turunkan {{ $kuota->pangkalan->kode_pangkalan }}">&darr;</button>
-                                @if ($bolehHapus)
-                                    <button type="submit" class="link red"
-                                        form="hapus-jadwal-{{ $jadwal->id_jadwal }}"
-                                        data-konfirmasi="Hapus {{ $kuota->pangkalan->kode_pangkalan }} dari rute? Kuota akan kembali tersedia."
-                                        aria-label="Hapus {{ $kuota->pangkalan->kode_pangkalan }} dari rute">
-                                        Hapus dari rute
-                                    </button>
-                                @else
-                                    <button type="button" class="link" disabled
-                                        title="{{ $alasanTidakHapus }}"
-                                        aria-label="Hapus {{ $kuota->pangkalan->kode_pangkalan }} dari rute">
-                                        Hapus dari rute
-                                    </button>
-                                @endif
                             </td>
                         </tr>
                     @empty
@@ -136,74 +115,71 @@
 
             <p class="note">
                 Urutan 1 adalah kunjungan pertama. Gunakan panah naik/turun untuk mengatur urutan,
-                lalu tekan Simpan Jadwal.
+                lalu tekan Simpan Urutan.
             </p>
 
-            <div class="row">
-                <b>Kuota tersedia{{ $pilihanArmada->area ? ' — '.$pilihanArmada->area : '' }}</b>
-                <span class="mute">Hanya kuota &gt; 0 yang belum masuk rute mana pun.</span>
-            </div>
-
-            @if (! $pilihanArmada->area)
-                <p class="note">
-                    Armada ini belum memiliki area layanan; semua area ditampilkan. Atur area di Data Master.
-                </p>
-            @endif
-
-            @if ($tersedia->isEmpty())
-                <p class="mute">Tidak ada kuota yang bisa ditambahkan pada tanggal ini.</p>
-            @else
-                <div class="tw batasi-tinggi">
-                    <table>
-                        <thead>
-                        <tr>
-                            <th class="c">Pilih</th>
-                            <th>Pangkalan</th>
-                            <th class="c">Area</th>
-                            <th class="c">Kuota</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        @foreach ($tersedia as $kuota)
-                            <tr>
-                                <td class="c">
-                                    <input type="checkbox" name="tambah[]" value="{{ $kuota->id_kuota }}"
-                                        aria-label="Tambahkan {{ $kuota->pangkalan->kode_pangkalan }}">
-                                </td>
-                                <td>
-                                    <b class="kode-pangkalan">{{ $kuota->pangkalan->kode_pangkalan }}</b>
-                                    <div class="mute" style="font-size:12px">{{ $kuota->pangkalan->nama_pangkalan }}</div>
-                                </td>
-                                <td class="c">{{ $kuota->pangkalan->area }}</td>
-                                <td class="c">{{ number_format($kuota->kuota_tabung, 0, ',', '.') }}</td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-
             <div class="row" style="margin-top:14px">
-                <button type="submit" class="btn">Simpan Jadwal</button>
+                <button type="submit" class="btn">Simpan Urutan</button>
                 @if (Route::has('admin.pembagian.index'))
                     <a class="btn sec" href="{{ route('admin.pembagian.index') }}">Kembali ke Pembagian Kuota</a>
                 @endif
             </div>
 
             <p class="note">
-                Status WhatsApp ditampilkan dari notifikasi yang sudah ada. Tombol kirim notifikasi
-                dibuat pada langkah 3.1. Jadwal yang sudah punya realisasi atau notifikasi terkirim
-                tidak bisa dihapus dari rute.
+                Rute dibentuk otomatis dari hasil pembagian kuota. Status WhatsApp ditampilkan dari
+                notifikasi yang sudah ada. Jadwal yang sudah punya realisasi atau notifikasi terkirim
+                tidak diubah saat pembagian berikutnya.
             </p>
         </form>
 
-        {{-- Form hapus terpisah agar tidak bersarang di form jadwal utama. --}}
-        @foreach ($rute as $jadwal)
-            <form id="hapus-jadwal-{{ $jadwal->id_jadwal }}" method="POST"
-                action="{{ route('admin.jadwal.hapus', ['tanggal' => $tanggal, 'jadwal' => $jadwal->id_jadwal]) }}"
-                hidden>
-                @csrf
-            </form>
+        @foreach ($belumTerjadwal as $area => $daftarKuota)
+            <div class="box warn">
+                <div>{{ $area !== '' ? $area : 'Tanpa area' }} belum punya armada</div>
+                <small>
+                    Pangkalan berikut belum masuk rute mana pun. Pilih armada aktif untuk menugaskannya
+                    secara manual; server hanya menerima kuota yang belum terjadwal.
+                </small>
+
+                <div class="tw" style="margin-top:8px">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Pangkalan</th>
+                            <th class="c">Kuota</th>
+                            <th>Armada</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach ($daftarKuota as $kuota)
+                            <tr>
+                                <td>
+                                    <b class="kode-pangkalan">{{ $kuota->pangkalan->kode_pangkalan }}</b>
+                                    <div class="mute" style="font-size:12px">{{ $kuota->pangkalan->nama_pangkalan }}</div>
+                                </td>
+                                <td class="c">{{ number_format($kuota->kuota_tabung, 0, ',', '.') }}</td>
+                                <td>
+                                    <form method="POST"
+                                        action="{{ route('admin.jadwal.manual', ['tanggal' => $tanggal]) }}"
+                                        class="row">
+                                        @csrf
+                                        <input type="hidden" name="id_kuota" value="{{ $kuota->id_kuota }}">
+                                        <select name="id_armada"
+                                            aria-label="Armada untuk {{ $kuota->pangkalan->kode_pangkalan }}">
+                                            @foreach ($daftarArmada as $armada)
+                                                <option value="{{ $armada->id_armada }}">
+                                                    {{ $armada->nama_armada }}@if ($armada->area) &mdash; {{ $armada->area }}@endif
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <button type="submit" class="btn sec">Tugaskan</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         @endforeach
     @endif
 @endsection

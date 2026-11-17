@@ -63,6 +63,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/jadwal/{tanggal}', [JadwalRuteController::class, 'simpan'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.simpan');
+        Route::post('/jadwal/{tanggal}/manual', [JadwalRuteController::class, 'manual'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.manual');
         Route::post('/jadwal/{tanggal}/{jadwal}/hapus', [JadwalRuteController::class, 'hapus'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.hapus');

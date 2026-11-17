@@ -129,14 +129,30 @@ class PembagianKuotaController extends Controller
                 ->withInput();
         }
 
+        $pesan = 'Pembagian tersimpan: '.number_format($ringkasan['total'], 0, ',', '.').
+            ' tabung untuk '.$ringkasan['jumlah'].' pangkalan. '.
+            $ringkasan['rute_tambah'].' pangkalan masuk rute otomatis';
+
+        if ($ringkasan['rute_hapus'] > 0) {
+            $pesan .= ', '.$ringkasan['rute_hapus'].' jadwal dihapus';
+        }
+
+        $pesan .= '. Belum terbagi '.number_format($ringkasan['belum'], 0, ',', '.').' tabung.';
+
+        if ($ringkasan['belum_terjadwal'] !== []) {
+            $pesan .= ' Peringatan: '.count($ringkasan['belum_terjadwal']).
+                ' pangkalan belum terjadwal karena areanya belum punya armada aktif.';
+        }
+
+        if ($ringkasan['peringatan'] !== []) {
+            $pesan .= ' '.count($ringkasan['peringatan']).
+                ' jadwal tidak dihapus karena sudah punya realisasi atau WhatsApp terkirim.';
+        }
+
+        $pesan .= ' Perubahan dicatat pada audit log.';
+
         return redirect()
             ->route('admin.pembagian.index', ['sa_harian' => $saHarian->id_sa_harian])
-            ->with(
-                'status',
-                'Pembagian tersimpan: '.number_format($ringkasan['total'], 0, ',', '.').
-                ' tabung untuk '.$ringkasan['jumlah'].' pangkalan. '.
-                'Belum terbagi '.number_format($ringkasan['belum'], 0, ',', '.').
-                ' tabung. Perubahan dicatat pada audit log.'
-            );
+            ->with('status', $pesan);
     }
 }

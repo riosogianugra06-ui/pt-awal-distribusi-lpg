@@ -7,6 +7,7 @@ use App\Models\Pangkalan;
 use App\Models\SaHarian;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Jadwal\JadwalRuteService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -24,6 +25,7 @@ class PembagianKuotaService
         private KuotaRuleEngine $engine,
         private BatasPangkalanService $batas,
         private AuditLogger $auditLogger,
+        private JadwalRuteService $jadwalRute,
     ) {}
 
     /**
@@ -155,7 +157,18 @@ class PembagianKuotaService
      * Hitung ulang di server lalu simpan seluruh perubahan dalam satu transaksi.
      *
      * @param  array<string, mixed>  $data  hasil PembagianKuotaRequest::validated()
-     * @return array{tambah: int, ubah: int, hapus: int, jumlah: int, total: int, belum: int}
+     * @return array{
+     *     tambah: int,
+     *     ubah: int,
+     *     hapus: int,
+     *     jumlah: int,
+     *     total: int,
+     *     belum: int,
+     *     rute_tambah: int,
+     *     rute_hapus: int,
+     *     belum_terjadwal: array<int, array<string, mixed>>,
+     *     peringatan: array<int, string>
+     * }
      *
      * @throws InvalidArgumentException bila aturan bisnis dilanggar
      */
@@ -224,25 +237,23 @@ class PembagianKuotaService
                 $kode = $pangkalan?->kode_pangkalan ?? ('#'.$id);
 
                 if ($this->terkunci($lama)) {
+                    $alasanKunci = $lama->jadwalRute?->realisasi !== null
+                        ? 'realisasi'
+                        : 'notifikasi WhatsApp terkirim';
+
                     if (! $dicentangBaris) {
                         throw new InvalidArgumentException(
-                            'Kuota '.$kode.' sudah punya realisasi sehingga tidak boleh dihapus dari pembagian.'
+                            'Kuota '.$kode.' sudah punya '.$alasanKunci.' sehingga tidak boleh dihapus dari pembagian.'
                         );
                     }
 
                     if ($baru === null || ! $this->samaDenganKuotaTersimpan($baru, $lama)) {
                         throw new InvalidArgumentException(
-                            'Kuota '.$kode.' sudah punya realisasi sehingga tidak boleh diubah.'
+                            'Kuota '.$kode.' sudah punya '.$alasanKunci.' sehingga tidak boleh diubah.'
                         );
                     }
 
                     continue;
-                }
-
-                if (! $dicentangBaris && $lama->jadwalRute !== null) {
-                    throw new InvalidArgumentException(
-                        $kode.' sudah dijadwalkan, hapus dari rute dulu'
-                    );
                 }
             }
 
@@ -379,10 +390,19 @@ class PembagianKuotaService
             }
 
             // Pangkalan tidak dicentang dianggap kuota 0: hapus baris lama yang aman.
+            $ruteHapus = 0;
+
             foreach ($eksisting as $id => $lama) {
                 $id = (int) $id;
                 if (in_array($id, $dicentang, true) || $this->terkunci($lama)) {
                     continue;
+                }
+
+                // jadwal_rute memakai FK restrict; hapus dulu jadwal yang belum
+                // terkunci agar kuota bisa dihapus. Urutan dirapikan oleh sync.
+                if ($lama->jadwalRute !== null) {
+                    $this->hapusJadwalKuotaDihapus($actor, $lama);
+                    $ruteHapus++;
                 }
 
                 $dataLama = $this->dataAuditDariKuota($lama);
@@ -401,6 +421,12 @@ class PembagianKuotaService
                 );
             }
 
+            // Rute dibentuk otomatis dari kuota yang baru tersimpan.
+            $sinkron = $this->jadwalRute->sinkronkanDariKuota(
+                $actor,
+                $sa->tanggal->format('Y-m-d')
+            );
+
             return [
                 'tambah' => $ringkasan['tambah'],
                 'ubah' => $ringkasan['ubah'],
@@ -408,8 +434,47 @@ class PembagianKuotaService
                 'jumlah' => $ringkasan['jumlah'],
                 'total' => $hasil->total,
                 'belum' => $hasil->belumTerbagi,
+                'rute_tambah' => $sinkron['ditambahkan'],
+                'rute_hapus' => $sinkron['dihapus'] + $ruteHapus,
+                'belum_terjadwal' => $sinkron['belum_terjadwal'],
+                'peringatan' => $sinkron['peringatan'],
             ];
         });
+    }
+
+    /**
+     * Hapus jadwal milik kuota yang akan dihapus (belum punya realisasi/WA terkirim).
+     */
+    private function hapusJadwalKuotaDihapus(User $aktor, KuotaHarian $kuota): void
+    {
+        $jadwal = $kuota->jadwalRute;
+
+        if ($jadwal === null) {
+            return;
+        }
+
+        $dataLama = [
+            'id_armada' => (int) $jadwal->id_armada,
+            'id_kuota' => (int) $jadwal->id_kuota,
+            'tanggal' => $jadwal->tanggal->format('Y-m-d'),
+            'urutan_kunjungan' => (int) $jadwal->urutan_kunjungan,
+        ];
+
+        // notifikasi_wa memakai FK restrict; hapus dulu notifikasi yang
+        // belum terkirim agar jadwal bisa dihapus.
+        $jadwal->notifikasiWa()->delete();
+        $idJadwal = (int) $jadwal->id_jadwal;
+        $jadwal->delete();
+
+        $this->auditLogger->catat(
+            $aktor,
+            'jadwal_rute',
+            $idJadwal,
+            'hapus',
+            $dataLama,
+            null,
+            'Rute otomatis dari pembagian kuota'
+        );
     }
 
     /**
@@ -419,7 +484,7 @@ class PembagianKuotaService
     {
         $query = KuotaHarian::query()
             ->where('id_sa_harian', $saHarian->id_sa_harian)
-            ->with(['pangkalan', 'jadwalRute.realisasi']);
+            ->with(['pangkalan', 'jadwalRute.realisasi', 'jadwalRute.notifikasiWa']);
 
         if ($kunci) {
             $query->lockForUpdate();
@@ -459,9 +524,17 @@ class PembagianKuotaService
 
     private function terkunci(?KuotaHarian $kuota): bool
     {
-        return $kuota !== null
-            && $kuota->jadwalRute !== null
-            && $kuota->jadwalRute->realisasi !== null;
+        if ($kuota === null || $kuota->jadwalRute === null) {
+            return false;
+        }
+
+        if ($kuota->jadwalRute->realisasi !== null) {
+            return true;
+        }
+
+        return $kuota->jadwalRute->notifikasiWa->contains(
+            static fn ($notif) => $notif->status_kirim === 'terkirim'
+        );
     }
 
     private function samaDenganKuotaTersimpan(KuotaBaris $baru, KuotaHarian $lama): bool

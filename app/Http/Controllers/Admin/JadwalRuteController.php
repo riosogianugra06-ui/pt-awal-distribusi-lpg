@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\JadwalManualRequest;
 use App\Http\Requests\Admin\JadwalRuteRequest;
 use App\Models\Armada;
 use App\Models\JadwalRute;
@@ -52,9 +53,9 @@ class JadwalRuteController extends Controller
             ? collect()
             : $this->service->rute($tanggal, (int) $pilihanArmada->id_armada);
 
-        $tersedia = $pilihanArmada === null
-            ? collect()
-            : $this->service->kuotaTersedia($tanggal, $pilihanArmada->area);
+        $belumTerjadwal = $this->service
+            ->belumTerjadwal($tanggal)
+            ->groupBy(static fn ($kuota) => (string) ($kuota->pangkalan?->area ?? ''));
 
         return view('admin.jadwal.index', compact(
             'opsiTanggal',
@@ -62,7 +63,7 @@ class JadwalRuteController extends Controller
             'daftarArmada',
             'pilihanArmada',
             'rute',
-            'tersedia'
+            'belumTerjadwal'
         ));
     }
 
@@ -92,9 +93,9 @@ class JadwalRuteController extends Controller
                 ->withInput();
         }
 
-        $pesan = 'Jadwal rute tersimpan: '.$ringkasan['tambah'].' kuota ditambahkan';
+        $pesan = 'Urutan rute tersimpan';
         if ($ringkasan['ubah'] > 0) {
-            $pesan .= ', '.$ringkasan['ubah'].' urutan diperbarui';
+            $pesan .= ': '.$ringkasan['ubah'].' urutan diperbarui';
         }
         $pesan .= '. Perubahan dicatat pada audit log.';
 
@@ -104,6 +105,38 @@ class JadwalRuteController extends Controller
                 'armada' => $data['id_armada'],
             ])
             ->with('status', $pesan);
+    }
+
+    /**
+     * Tugaskan kuota yang belum terjadwal ke armada aktif pilihan admin.
+     */
+    public function manual(JadwalManualRequest $request, string $tanggal): RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+
+        if ($tgl === null) {
+            abort(404);
+        }
+
+        $data = $request->validated();
+
+        try {
+            $jadwal = $this->service->tugaskanManual(
+                $request->user(),
+                $tgl,
+                (int) $data['id_kuota'],
+                (int) $data['id_armada']
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['jadwal' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()
+            ->route('admin.jadwal.index', [
+                'tanggal' => $tgl,
+                'armada' => $jadwal->id_armada,
+            ])
+            ->with('status', 'Kuota berhasil ditugaskan ke armada dan dicatat pada audit log.');
     }
 
     public function hapus(Request $request, string $tanggal, JadwalRute $jadwal): RedirectResponse

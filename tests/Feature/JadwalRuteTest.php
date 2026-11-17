@@ -12,6 +12,7 @@ use App\Models\Realisasi;
 use App\Models\SaHarian;
 use App\Models\SuratAlokasi;
 use App\Models\User;
+use App\Services\Jadwal\JadwalRuteService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -243,14 +244,16 @@ class JadwalRuteTest extends TestCase
             ->where('id_record', $jadwal3->id_jadwal)
             ->count());
 
-        // Kuota yang dihapus kembali muncul pada daftar kuota tersedia.
+        // Halaman rute memuat ulang tanpa error; kuota yang dihapus tidak
+        // lagi tampil sebagai baris rute.
         $this->actingAs($this->admin)
             ->get(route('admin.jadwal.index', [
                 'tanggal' => '2026-08-24',
                 'armada' => $armada->id_armada,
             ]))
             ->assertOk()
-            ->assertSee('PKL-002');
+            ->assertSeeText('PKL-001')
+            ->assertDontSeeText('Kuota tersedia');
     }
 
     public function test_hapus_jadwal_ditolak_bila_sudah_punya_realisasi(): void
@@ -369,7 +372,7 @@ class JadwalRuteTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_kuota_tersedia_armada_area_hanya_area_sendiri(): void
+    public function test_halaman_jadwal_tidak_menampilkan_kuota_tersedia(): void
     {
         $this->siapkanKuota(
             ['PKL-001' => 100, 'PKL-002' => 200],
@@ -383,10 +386,9 @@ class JadwalRuteTest extends TestCase
         ]));
 
         $response->assertOk()
-            ->assertSeeText('Kuota tersedia — Area 1')
             ->assertSeeText('Area layanan: Area 1')
-            ->assertSeeText('PKL-001')
-            ->assertDontSeeText('PKL-002');
+            ->assertSeeText('Simpan Urutan')
+            ->assertDontSeeText('Kuota tersedia');
     }
 
     public function test_simpan_menolak_kuota_dari_area_lain(): void
@@ -411,7 +413,7 @@ class JadwalRuteTest extends TestCase
         $this->assertDatabaseCount('jadwal_rute', 0);
     }
 
-    public function test_armada_tanpa_area_tetap_bisa_melayani_semua_area(): void
+    public function test_armada_tanpa_area_bisa_ditugaskan_manual(): void
     {
         $f = $this->siapkanKuota(
             ['PKL-001' => 100, 'PKL-002' => 200],
@@ -419,26 +421,195 @@ class JadwalRuteTest extends TestCase
         );
         $armada = $this->armada('Armada 1', 'B 9001 UJI');
 
-        $this->actingAs($this->admin)->get(route('admin.jadwal.index', [
-            'tanggal' => '2026-08-24',
-            'armada' => $armada->id_armada,
-        ]))
-            ->assertOk()
-            ->assertSeeText('Armada ini belum memiliki area layanan; semua area ditampilkan. Atur area di Data Master.')
-            ->assertSeeText('PKL-001')
-            ->assertSeeText('PKL-002');
+        $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.manual', ['tanggal' => '2026-08-24']), [
+                'id_armada' => $armada->id_armada,
+                'id_kuota' => $f['kuota']['PKL-001']->id_kuota,
+            ])
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($this->admin)
-            ->post(route('admin.jadwal.simpan', ['tanggal' => '2026-08-24']), [
+            ->post(route('admin.jadwal.manual', ['tanggal' => '2026-08-24']), [
                 'id_armada' => $armada->id_armada,
-                'tambah' => [
-                    $f['kuota']['PKL-001']->id_kuota,
-                    $f['kuota']['PKL-002']->id_kuota,
-                ],
+                'id_kuota' => $f['kuota']['PKL-002']->id_kuota,
             ])
             ->assertSessionHasNoErrors();
 
         $this->assertSame(2, JadwalRute::query()->count());
+        $this->assertSame(
+            [1, 2],
+            JadwalRute::query()
+                ->orderBy('urutan_kunjungan')
+                ->pluck('urutan_kunjungan')
+                ->map(static fn ($urutan) => (int) $urutan)
+                ->all()
+        );
+    }
+
+    public function test_sinkron_membuat_rute_hanya_untuk_area_yang_punya_armada(): void
+    {
+        $f = $this->siapkanKuota(
+            ['PKL-001' => 100, 'PKL-002' => 200, 'PKL-003' => 90, 'PKL-004' => 0],
+            ['PKL-002' => 'Area 2']
+        );
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        $hasil = app(JadwalRuteService::class)
+            ->sinkronkanDariKuota($this->admin, '2026-08-24');
+
+        $this->assertSame(2, $hasil['ditambahkan']);
+        $this->assertCount(1, $hasil['belum_terjadwal']);
+        $this->assertSame('PKL-002', $hasil['belum_terjadwal'][0]['kode_pangkalan']);
+
+        $jadwal = JadwalRute::query()
+            ->where('id_armada', $armada->id_armada)
+            ->orderBy('urutan_kunjungan')
+            ->get();
+
+        $this->assertSame(
+            ['PKL-001', 'PKL-003'],
+            $jadwal
+                ->map(static fn (JadwalRute $baris) => $baris->kuotaHarian->pangkalan->kode_pangkalan)
+                ->all()
+        );
+        $this->assertSame([1, 2], $jadwal->pluck('urutan_kunjungan')->map(static fn ($u) => (int) $u)->all());
+        $this->assertDatabaseMissing('jadwal_rute', ['id_kuota' => $f['kuota']['PKL-002']->id_kuota]);
+        $this->assertDatabaseMissing('jadwal_rute', ['id_kuota' => $f['kuota']['PKL-004']->id_kuota]);
+        $this->assertSame(2, AuditLog::query()
+            ->where('tabel_terkait', 'jadwal_rute')
+            ->where('aksi', 'tambah')
+            ->where('alasan', 'Rute otomatis dari pembagian kuota')
+            ->count());
+    }
+
+    public function test_sinkron_menghapus_jadwal_kuota_nol_dan_merapikan_urutan(): void
+    {
+        $f = $this->siapkanKuota([
+            'PKL-001' => 100,
+            'PKL-002' => 200,
+            'PKL-003' => 90,
+        ]);
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        foreach (['PKL-001', 'PKL-002', 'PKL-003'] as $indeks => $kode) {
+            JadwalRute::create([
+                'id_armada' => $armada->id_armada,
+                'id_kuota' => $f['kuota'][$kode]->id_kuota,
+                'tanggal' => '2026-08-24',
+                'urutan_kunjungan' => $indeks + 1,
+            ]);
+        }
+
+        $jadwal2 = JadwalRute::query()
+            ->where('id_kuota', $f['kuota']['PKL-002']->id_kuota)
+            ->firstOrFail();
+
+        $f['kuota']['PKL-002']->update(['kuota_tabung' => 0]);
+
+        $hasil = app(JadwalRuteService::class)
+            ->sinkronkanDariKuota($this->admin, '2026-08-24');
+
+        $this->assertSame(1, $hasil['dihapus']);
+        $this->assertDatabaseMissing('jadwal_rute', ['id_jadwal' => $jadwal2->id_jadwal]);
+        $this->assertSame(
+            [1, 2],
+            JadwalRute::query()
+                ->orderBy('urutan_kunjungan')
+                ->pluck('urutan_kunjungan')
+                ->map(static fn ($urutan) => (int) $urutan)
+                ->all()
+        );
+        $this->assertSame(1, AuditLog::query()
+            ->where('tabel_terkait', 'jadwal_rute')
+            ->where('aksi', 'hapus')
+            ->where('alasan', 'Rute otomatis dari pembagian kuota')
+            ->count());
+    }
+
+    public function test_sinkron_mempertahankan_jadwal_terkunci_dan_memberi_peringatan(): void
+    {
+        $f = $this->siapkanKuota(['PKL-001' => 0]);
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        $jadwal = JadwalRute::create([
+            'id_armada' => $armada->id_armada,
+            'id_kuota' => $f['kuota']['PKL-001']->id_kuota,
+            'tanggal' => '2026-08-24',
+            'urutan_kunjungan' => 1,
+        ]);
+
+        Realisasi::create([
+            'id_jadwal' => $jadwal->id_jadwal,
+            'tabung_terkirim' => 10,
+            'sisa_kuota' => 0,
+            'ttd_surat_jalan' => true,
+            'waktu_konfirmasi' => '2026-08-24 10:00:00',
+            'id_user' => $this->admin->id_user,
+            'status' => 'dikonfirmasi',
+        ]);
+
+        $hasil = app(JadwalRuteService::class)
+            ->sinkronkanDariKuota($this->admin, '2026-08-24');
+
+        $this->assertSame(0, $hasil['dihapus']);
+        $this->assertCount(1, $hasil['peringatan']);
+        $this->assertDatabaseHas('jadwal_rute', ['id_jadwal' => $jadwal->id_jadwal]);
+    }
+
+    public function test_manual_menolak_kuota_yang_sudah_dijadwalkan(): void
+    {
+        $f = $this->siapkanKuota(['PKL-001' => 100]);
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.manual', ['tanggal' => '2026-08-24']), [
+                'id_armada' => $armada->id_armada,
+                'id_kuota' => $f['kuota']['PKL-001']->id_kuota,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $response = $this->from(route('admin.jadwal.index', ['tanggal' => '2026-08-24']))
+            ->actingAs($this->admin)
+            ->post(route('admin.jadwal.manual', ['tanggal' => '2026-08-24']), [
+                'id_armada' => $armada->id_armada,
+                'id_kuota' => $f['kuota']['PKL-001']->id_kuota,
+            ]);
+
+        $response->assertSessionHasErrors('jadwal');
+        $this->assertStringContainsString('sudah punya jadwal', session('errors')->first('jadwal'));
+        $this->assertSame(1, JadwalRute::query()->count());
+    }
+
+    public function test_halaman_menampilkan_pangkalan_belum_terjadwal_lalu_bisa_ditugaskan(): void
+    {
+        $f = $this->siapkanKuota(
+            ['PKL-001' => 100, 'PKL-002' => 200],
+            ['PKL-002' => 'Area 2']
+        );
+        $armada = $this->armada('Armada 1', 'B 9001 UJI', 'Area 1');
+
+        app(JadwalRuteService::class)->sinkronkanDariKuota($this->admin, '2026-08-24');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.jadwal.index', [
+                'tanggal' => '2026-08-24',
+                'armada' => $armada->id_armada,
+            ]))
+            ->assertOk()
+            ->assertSeeText('Area 2 belum punya armada')
+            ->assertSeeText('PKL-002');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.manual', ['tanggal' => '2026-08-24']), [
+                'id_armada' => $armada->id_armada,
+                'id_kuota' => $f['kuota']['PKL-002']->id_kuota,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('jadwal_rute', [
+            'id_kuota' => $f['kuota']['PKL-002']->id_kuota,
+            'id_armada' => $armada->id_armada,
+        ]);
     }
 
     public function test_armada_request_menolak_area_yang_tidak_dipakai_pangkalan(): void
