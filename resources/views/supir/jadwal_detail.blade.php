@@ -29,7 +29,6 @@
                     <button class="btn big" style="width:100%;min-height:44px" disabled>
                         {{ __('Konfirmasi') }}
                     </button>
-                    <p class="note">Form konfirmasi realisasi tersedia pada tahap berikutnya.</p>
                     <a class="btn sec big" href="{{ route('supir.jadwal') }}"
                        style="width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px">
                         {{ __('Kembali') }}

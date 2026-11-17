@@ -3,7 +3,7 @@
 @section('judul', 'Beranda')
 
 @section('content')
-    <p class="mute" style="margin-top:0">Alur kerja harian Admin mengikuti flowmap usulan. Klik langkah untuk membuka layarnya.</p>
+    <p class="mute" style="margin-top:0">Pilih langkah kerja hari ini untuk membuka halamannya.</p>
     <div class="steps">
         <button type="button" data-href="{{ Route::has('admin.sa.index') ? route('admin.sa.index') : '#' }}" class="menu-side">
             <b>Input SA</b><small>Masukkan SA mingguan per tanggal dan cocokkan total.</small>
@@ -21,5 +21,9 @@
             <b>KPI &amp; Prediksi</b><small>Pantau kinerja dan indeks pangkalan.</small>
         </button>
     </div>
-    <p class="note">Data Master (116 pangkalan, 4 area) dikelola dari menu Data Master.</p>
+    @if(($jumlahPangkalan ?? 0) > 0)
+        <p class="note">Saat ini terdapat {{ number_format($jumlahPangkalan, 0, ',', '.') }} pangkalan aktif di {{ $jumlahArea }} area. Kelola datanya melalui menu Data Master.</p>
+    @else
+        <p class="note">Belum ada data pangkalan. Tambahkan melalui menu Data Master.</p>
+    @endif
 @endsection

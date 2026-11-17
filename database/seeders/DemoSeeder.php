@@ -34,7 +34,7 @@ class DemoSeeder extends Seeder
 
         $pemilik = User::firstOrCreate(
             ['username' => 'pemilik'],
-            ['nama' => 'Pemilik Demo', 'password' => 'password123', 'role' => 'pemilik', 'status' => 'aktif']
+            ['nama' => 'Pemilik Agen', 'password' => 'password123', 'role' => 'pemilik', 'status' => 'aktif']
         );
         $pemilik->nama = 'Pemilik Demo';
         $pemilik->role = 'pemilik';
@@ -42,7 +42,7 @@ class DemoSeeder extends Seeder
         $pemilik->password = 'password123';
         $pemilik->save();
 
-        $admin = User::firstOrCreate(['username' => 'admin'], ['nama' => 'Admin Demo', 'password' => 'password123', 'role' => 'admin', 'status' => 'aktif']);
+        $admin = User::firstOrCreate(['username' => 'admin'], ['nama' => 'Admin Agen', 'password' => 'password123', 'role' => 'admin', 'status' => 'aktif']);
 
         $supir1 = User::firstOrCreate(['username' => 'supir1'], ['nama' => 'Supir 1', 'password' => 'password123', 'role' => 'supir', 'status' => 'aktif']);
         $supir2 = User::firstOrCreate(['username' => 'supir2'], ['nama' => 'Supir 2', 'password' => 'password123', 'role' => 'supir', 'status' => 'aktif']);

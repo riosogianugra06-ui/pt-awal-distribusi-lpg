@@ -22,6 +22,5 @@
             </label>
             <button class="btn" type="submit">Masuk</button>
         </form>
-        <p class="note" style="margin:14px 0 0">Gunakan akun yang diberikan oleh admin.</p>
     </div>
 @endsection

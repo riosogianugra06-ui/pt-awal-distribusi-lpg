@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pangkalan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -17,6 +18,15 @@ class BerandaController extends Controller
 
         if ($user->role === 'supir') {
             return redirect()->route('supir.jadwal');
+        }
+
+        if ($user->role === 'admin') {
+            $aktif = Pangkalan::query()->where('status', 'aktif');
+
+            return view('beranda.admin', [
+                'jumlahPangkalan' => (clone $aktif)->count(),
+                'jumlahArea' => (clone $aktif)->distinct()->count('area'),
+            ]);
         }
 
         return view('beranda.'.$user->role);
