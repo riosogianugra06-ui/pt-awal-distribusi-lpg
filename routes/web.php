@@ -56,7 +56,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/pembagian/{saHarian}/hitung', [PembagianKuotaController::class, 'hitung'])->name('pembagian.hitung');
         Route::post('/pembagian/{saHarian}', [PembagianKuotaController::class, 'simpan'])->name('pembagian.simpan');
 
-        // Jadwal Rute (US-05). Pengiriman WA menyusul pada langkah 3.1.
+        // Jadwal Rute (US-05). Rute dibuat otomatis; WhatsApp dikirim lewat queue.
         Route::get('/jadwal/{tanggal?}', [JadwalRuteController::class, 'index'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.index');
@@ -66,6 +66,19 @@ Route::middleware('auth')->group(function () {
         Route::post('/jadwal/{tanggal}/manual', [JadwalRuteController::class, 'manual'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.manual');
+        Route::post('/jadwal/{tanggal}/notifikasi', [JadwalRuteController::class, 'kirim'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.notifikasi');
+        Route::post('/jadwal/{tanggal}/notifikasi/semua', [JadwalRuteController::class, 'kirimSemua'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.notifikasi.semua');
+        Route::post('/jadwal/{tanggal}/notifikasi/{notif}/ulang', [JadwalRuteController::class, 'kirimUlang'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->where('notif', '[0-9]+')
+            ->name('jadwal.notifikasi.ulang');
+        Route::get('/jadwal/{tanggal}/status', [JadwalRuteController::class, 'status'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.status');
         Route::post('/jadwal/{tanggal}/{jadwal}/hapus', [JadwalRuteController::class, 'hapus'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.hapus');

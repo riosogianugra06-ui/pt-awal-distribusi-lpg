@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\JadwalManualRequest;
 use App\Http\Requests\Admin\JadwalRuteRequest;
+use App\Http\Requests\Admin\KirimNotifikasiRequest;
 use App\Models\Armada;
 use App\Models\JadwalRute;
+use App\Models\NotifikasiWa;
 use App\Services\Jadwal\JadwalRuteService;
+use App\Services\WhatsApp\NotifikasiWaService;
 use DateTimeImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -18,12 +22,15 @@ use InvalidArgumentException;
 /**
  * Penjadwalan rute harian (US-05, docs/07-antarmuka.md bagian 06).
  *
- * Pengiriman WhatsApp belum diaktifkan pada langkah ini; halaman hanya
- * menampilkan status notifikasi yang sudah ada.
+ * Rute dibentuk otomatis dari pembagian kuota. Pengiriman WhatsApp dilakukan
+ * lewat queue dengan membuat baris notifikasi_wa terlebih dahulu.
  */
 class JadwalRuteController extends Controller
 {
-    public function __construct(private JadwalRuteService $service) {}
+    public function __construct(
+        private JadwalRuteService $service,
+        private NotifikasiWaService $notifikasi,
+    ) {}
 
     public function index(Request $request, ?string $tanggal = null): View
     {
@@ -57,13 +64,39 @@ class JadwalRuteController extends Controller
             ->belumTerjadwal($tanggal)
             ->groupBy(static fn ($kuota) => (string) ($kuota->pangkalan?->area ?? ''));
 
+        $infoNotifikasi = $rute->mapWithKeys(function (JadwalRute $jadwal) {
+            /** @var NotifikasiWa|null $notif */
+            $notif = $jadwal->notifikasiWa->first();
+
+            return [
+                (int) $jadwal->id_jadwal => [
+                    'notif' => $notif,
+                    'kuota_berubah' => $this->notifikasi->kuotaBerubahSetelah($jadwal, $notif),
+                ],
+            ];
+        })->all();
+
+        $dataHalaman = [
+            'statusUrl' => $pilihanArmada === null
+                ? null
+                : route('admin.jadwal.status', [
+                    'tanggal' => $tanggal,
+                    'armada' => $pilihanArmada->id_armada,
+                ]),
+            'adaMenunggu' => $rute->contains(
+                static fn (JadwalRute $jadwal) => $jadwal->notifikasiWa->first()?->status_kirim === 'menunggu'
+            ),
+        ];
+
         return view('admin.jadwal.index', compact(
             'opsiTanggal',
             'tanggal',
             'daftarArmada',
             'pilihanArmada',
             'rute',
-            'belumTerjadwal'
+            'belumTerjadwal',
+            'infoNotifikasi',
+            'dataHalaman',
         ));
     }
 
@@ -139,6 +172,95 @@ class JadwalRuteController extends Controller
             ->with('status', 'Kuota berhasil ditugaskan ke armada dan dicatat pada audit log.');
     }
 
+    /**
+     * Kirim notifikasi WhatsApp untuk satu armada pada satu tanggal.
+     */
+    public function kirim(KirimNotifikasiRequest $request, string $tanggal): RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+
+        if ($tgl === null) {
+            abort(404);
+        }
+
+        $data = $request->validated();
+        $hasil = $this->notifikasi->kirim(
+            $request->user(),
+            $tgl,
+            (int) $data['id_armada']
+        );
+
+        return redirect()
+            ->route('admin.jadwal.index', [
+                'tanggal' => $tgl,
+                'armada' => $data['id_armada'],
+            ])
+            ->with('status', $this->pesanKirim($hasil));
+    }
+
+    /**
+     * Kirim notifikasi WhatsApp untuk semua armada pada satu tanggal.
+     */
+    public function kirimSemua(Request $request, string $tanggal): RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+
+        if ($tgl === null) {
+            abort(404);
+        }
+
+        $hasil = $this->notifikasi->kirimSemua($request->user(), $tgl);
+
+        return redirect()
+            ->route('admin.jadwal.index', ['tanggal' => $tgl])
+            ->with('status', $this->pesanKirim($hasil));
+    }
+
+    /**
+     * Kirim ulang satu notifikasi yang berstatus gagal.
+     */
+    public function kirimUlang(Request $request, string $tanggal, NotifikasiWa $notif): RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+        $jadwal = $notif->jadwalRute;
+
+        if ($tgl === null || $jadwal === null || $jadwal->tanggal->toDateString() !== $tgl) {
+            abort(404);
+        }
+
+        try {
+            $this->notifikasi->kirimUlang($request->user(), $notif);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['jadwal' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('admin.jadwal.index', [
+                'tanggal' => $tgl,
+                'armada' => $jadwal->id_armada,
+            ])
+            ->with('status', 'Notifikasi WhatsApp diantrekan ulang dan dicatat pada audit log.');
+    }
+
+    /**
+     * Endpoint JSON untuk polling status notifikasi tiap 10 detik.
+     */
+    public function status(Request $request, string $tanggal): JsonResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+
+        if ($tgl === null) {
+            abort(404);
+        }
+
+        $idArmada = (int) $request->query('armada', 0);
+
+        return response()->json([
+            'tanggal' => $tgl,
+            'data' => $this->notifikasi->statusTanggal($tgl, $idArmada > 0 ? $idArmada : null),
+        ]);
+    }
+
     public function hapus(Request $request, string $tanggal, JadwalRute $jadwal): RedirectResponse
     {
         $tgl = $this->tanggalValid($tanggal);
@@ -165,6 +287,26 @@ class JadwalRuteController extends Controller
                 'armada' => $jadwal->id_armada,
             ])
             ->with('status', $pesan);
+    }
+
+    /**
+     * @param  array{jumlah: int, dilewati: int, peringatan: array<int, string>}  $hasil
+     */
+    private function pesanKirim(array $hasil): string
+    {
+        $pesan = 'Notifikasi WhatsApp diantrekan untuk '.$hasil['jumlah'].' jadwal';
+
+        if ($hasil['dilewati'] > 0) {
+            $pesan .= '; '.$hasil['dilewati'].' dilewati karena sudah terkirim atau sedang menunggu';
+        }
+
+        $pesan .= '.';
+
+        if ($hasil['peringatan'] !== []) {
+            $pesan .= ' '.implode(' ', $hasil['peringatan']);
+        }
+
+        return $pesan;
     }
 
     private function tanggalValid(?string $tanggal): ?string

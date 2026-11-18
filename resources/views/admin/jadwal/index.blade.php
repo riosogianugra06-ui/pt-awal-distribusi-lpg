@@ -57,6 +57,25 @@
             </noscript>
         </form>
 
+        <div class="row" style="margin-bottom:10px">
+            <form method="POST" action="{{ route('admin.jadwal.notifikasi', ['tanggal' => $tanggal]) }}">
+                @csrf
+                <input type="hidden" name="id_armada" value="{{ $pilihanArmada->id_armada }}">
+                <button type="submit" class="btn"
+                    data-konfirmasi="Kirim notifikasi WhatsApp untuk armada ini?">
+                    Kirim Notifikasi
+                </button>
+            </form>
+
+            <form method="POST" action="{{ route('admin.jadwal.notifikasi.semua', ['tanggal' => $tanggal]) }}">
+                @csrf
+                <button type="submit" class="btn sec"
+                    data-konfirmasi="Kirim notifikasi WhatsApp ke semua armada pada tanggal ini?">
+                    Kirim Notifikasi Semua Armada
+                </button>
+            </form>
+        </div>
+
         <form id="form-jadwal" method="POST" action="{{ route('admin.jadwal.simpan', ['tanggal' => $tanggal]) }}">
             @csrf
             <input type="hidden" name="id_armada" value="{{ $pilihanArmada->id_armada }}">
@@ -77,9 +96,21 @@
                     @forelse ($rute as $indeks => $jadwal)
                         @php
                             $kuota = $jadwal->kuotaHarian;
-                            $notif = $jadwal->notifikasiWa->first();
+                            $info = $infoNotifikasi[$jadwal->id_jadwal] ?? null;
+                            $notif = $info['notif'] ?? null;
+                            $kuotaBerubah = (bool) ($info['kuota_berubah'] ?? false);
+                            $petaStatus = [
+                                'terkirim' => ['pill ok', 'Terkirim'],
+                                'menunggu' => ['pill warn', 'Menunggu'],
+                                'gagal' => ['pill bad', 'Gagal'],
+                            ];
+                            $status = $notif === null
+                                ? ['mute', 'Belum dikirim']
+                                : ($petaStatus[$notif->status_kirim] ?? ['mute', $notif->status_kirim]);
                         @endphp
-                        <tr data-baris-jadwal>
+                        <tr data-baris-jadwal
+                            data-id-jadwal="{{ $jadwal->id_jadwal }}"
+                            data-status-kirim="{{ $notif?->status_kirim ?? '' }}">
                             <td class="c">
                                 <span data-urutan>{{ $indeks + 1 }}</span>
                                 <input type="hidden" name="kuota[]" value="{{ $jadwal->id_kuota }}">
@@ -91,17 +122,23 @@
                             <td class="c">{{ $kuota->pangkalan->area }}</td>
                             <td class="c">{{ number_format($kuota->kuota_tabung, 0, ',', '.') }}</td>
                             <td>
-                                @if ($notif !== null)
-                                    <x-status tipe="kirim" :nilai="$notif->status_kirim" bentuk="pill" />
-                                @else
-                                    <span class="mute">Belum dikirim</span>
-                                @endif
+                                <span class="{{ $status[0] }}" data-status-pill>{{ $status[1] }}</span>
+                                <small class="warn" data-kuota-berubah @if (! $kuotaBerubah) hidden @endif>
+                                    Kuota berubah setelah notifikasi
+                                </small>
                             </td>
                             <td class="c">
                                 <button type="button" class="link" data-naik
                                     aria-label="Naikkan {{ $kuota->pangkalan->kode_pangkalan }}">&uarr;</button>
                                 <button type="button" class="link" data-turun
                                     aria-label="Turunkan {{ $kuota->pangkalan->kode_pangkalan }}">&darr;</button>
+                                @if ($notif !== null)
+                                    <button type="submit" class="link" data-kirim-ulang
+                                        form="form-ulang-{{ $notif->id_notif }}"
+                                        @if ($notif->status_kirim !== 'gagal') hidden @endif>
+                                        Kirim Ulang
+                                    </button>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -126,11 +163,24 @@
             </div>
 
             <p class="note">
-                Rute dibentuk otomatis dari hasil pembagian kuota. Status WhatsApp ditampilkan dari
-                notifikasi yang sudah ada. Jadwal yang sudah punya realisasi atau notifikasi terkirim
-                tidak diubah saat pembagian berikutnya.
+                Rute dibentuk otomatis dari hasil pembagian kuota. Status WhatsApp diperbarui otomatis
+                tiap 10 detik selama ada pesan Menunggu. Jadwal yang sudah punya realisasi atau
+                notifikasi terkirim tidak diubah saat pembagian berikutnya.
             </p>
         </form>
+
+        @foreach ($rute as $jadwal)
+            @php $notifUlang = $infoNotifikasi[$jadwal->id_jadwal]['notif'] ?? null; @endphp
+            @if ($notifUlang !== null)
+                <form id="form-ulang-{{ $notifUlang->id_notif }}" method="POST"
+                    action="{{ route('admin.jadwal.notifikasi.ulang', [
+                        'tanggal' => $tanggal,
+                        'notif' => $notifUlang->id_notif,
+                    ]) }}" hidden>
+                    @csrf
+                </form>
+            @endif
+        @endforeach
 
         @foreach ($belumTerjadwal as $area => $daftarKuota)
             <div class="box warn">
@@ -182,6 +232,8 @@
             </div>
         @endforeach
     @endif
+
+    <script type="application/json" id="data-jadwal">@json($dataHalaman)</script>
 @endsection
 
 @section('skrip')

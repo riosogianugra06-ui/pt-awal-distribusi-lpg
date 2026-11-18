@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Models\JadwalRute;
 use App\Policies\JadwalRutePolicy;
+use App\Services\WhatsApp\FonnteGateway;
+use App\Services\WhatsApp\LogGateway;
+use App\Services\WhatsApp\WhatsAppGateway;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -17,7 +20,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Gateway WhatsApp dipilih dari config/whatsapp.php (docs/08).
+        $this->app->singleton(WhatsAppGateway::class, static function () {
+            return match ((string) config('whatsapp.driver', 'log')) {
+                'fonnte' => new FonnteGateway,
+                default => new LogGateway,
+            };
+        });
     }
 
     /**
