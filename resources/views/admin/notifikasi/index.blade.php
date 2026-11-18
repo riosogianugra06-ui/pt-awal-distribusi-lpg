@@ -12,12 +12,7 @@
         @forelse ($notifikasi as $item)
             @php
                 $pesan = $item->data['pesan'] ?? ($item->data['judul'] ?? 'Notifikasi');
-                $tanggal = $item->data['tanggal'] ?? null;
-
-                if ($tanggal === null && ! empty($item->data['id_jadwal'])) {
-                    $tanggal = \App\Models\JadwalRute::query()
-                        ->find((int) $item->data['id_jadwal'])?->tanggal?->toDateString();
-                }
+                $tanggal = \App\Http\Controllers\Admin\NotifikasiController::tanggalNotifikasi($item);
             @endphp
             <div class="box warn" role="status">
                 <div>

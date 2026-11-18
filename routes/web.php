@@ -107,6 +107,11 @@ Route::middleware('auth')->group(function () {
         // Notifikasi database sisa kuota. Membuka daftar sekaligus menandai
         // seluruh notifikasi admin sebagai sudah dibaca.
         Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
+        // Panel lonceng: buka satu notifikasi, atau tandai semua dibaca.
+        Route::get('/notifikasi/{id}/buka', [NotifikasiController::class, 'buka'])
+            ->where('id', '[0-9a-fA-F-]{36}')
+            ->name('notifikasi.buka');
+        Route::post('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
     });
 
     // Supir

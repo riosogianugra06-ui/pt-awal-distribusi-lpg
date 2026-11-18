@@ -37,8 +37,11 @@
     $menu = $menuPeran[$peran] ?? [];
     $routeAktif = Route::currentRouteName();
     $jumlahNotif = 0;
+    $notifTerbaru = collect();
     if ($peran === 'admin' && auth()->check()) {
         $jumlahNotif = auth()->user()->unreadNotifications()->count();
+        // Lima notifikasi terbaru untuk panel lonceng.
+        $notifTerbaru = auth()->user()->notifications()->latest()->limit(5)->get();
     }
     // Sorot menu juga pada sub-halaman modul yang sama (mis. admin.sa.create
     // tetap menyorot menu admin.sa.index).
@@ -54,14 +57,49 @@
         </span>
         <span class="who">
             @if ($peran === 'admin')
-                <a class="bel" href="{{ route('admin.notifikasi.index') }}"
-                   aria-label="Notifikasi ({{ $jumlahNotif }} belum dibaca)" title="Notifikasi"
-                   style="text-decoration:none">
-                    <span aria-hidden="true">&#128276;</span>
-                    @if ($jumlahNotif > 0)
-                        <span class="titik">{{ $jumlahNotif }}</span>
-                    @endif
-                </a>
+                <span class="bel-wrap">
+                    {{-- Tanpa JS tautan ini membuka halaman notifikasi; dengan JS membuka panel. --}}
+                    <a class="bel" id="tombol-notif" href="{{ route('admin.notifikasi.index') }}"
+                       aria-label="Notifikasi ({{ $jumlahNotif }} belum dibaca)" title="Notifikasi"
+                       aria-haspopup="true" aria-expanded="false" aria-controls="panel-notif">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                        </svg>
+                        @if ($jumlahNotif > 0)
+                            <span class="titik">{{ $jumlahNotif > 99 ? '99+' : $jumlahNotif }}</span>
+                        @endif
+                    </a>
+                    <div class="panel-notif" id="panel-notif" hidden>
+                        <div class="panel-notif-kepala">
+                            <b>Notifikasi</b>
+                            @if ($jumlahNotif > 0)
+                                <form method="POST" action="{{ route('admin.notifikasi.baca-semua') }}">
+                                    @csrf
+                                    <button type="submit" class="tautan-kecil">Tandai semua dibaca</button>
+                                </form>
+                            @endif
+                        </div>
+                        @forelse ($notifTerbaru as $notif)
+                            @php $belumDibaca = $notif->read_at === null; @endphp
+                            <a class="panel-notif-item {{ $belumDibaca ? 'baru' : '' }}"
+                               href="{{ route('admin.notifikasi.buka', $notif->id) }}">
+                                <span class="titik-baru" aria-hidden="true"></span>
+                                <span>
+                                    <span class="isi">{{ $notif->data['pesan'] ?? ($notif->data['judul'] ?? 'Notifikasi') }}</span>
+                                    <small>
+                                        {{ $notif->created_at?->locale('id')->translatedFormat('l, j M Y · H.i') }}
+                                        &middot; {{ $belumDibaca ? 'Alihkan sisa →' : 'sudah dibaca' }}
+                                    </small>
+                                </span>
+                            </a>
+                        @empty
+                            <p class="panel-notif-kosong">Belum ada notifikasi.</p>
+                        @endforelse
+                        <a class="panel-notif-kaki" href="{{ route('admin.notifikasi.index') }}">Lihat semua notifikasi</a>
+                    </div>
+                </span>
             @endif
             @hasSection('lonceng')
                 @yield('lonceng')

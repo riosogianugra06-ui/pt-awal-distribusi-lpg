@@ -15,6 +15,32 @@
         });
     });
 
+    // Lonceng notifikasi admin: buka/tutup panel. Tanpa JS, tautan lonceng
+    // tetap membuka halaman notifikasi.
+    var tombolNotif = $('#tombol-notif');
+    var panelNotif = $('#panel-notif');
+    if (tombolNotif && panelNotif) {
+        var aturPanel = function (buka) {
+            panelNotif.hidden = !buka;
+            tombolNotif.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        };
+        tombolNotif.addEventListener('click', function (event) {
+            event.preventDefault();
+            aturPanel(panelNotif.hidden);
+        });
+        document.addEventListener('click', function (event) {
+            if (panelNotif.hidden) return;
+            if (panelNotif.contains(event.target) || tombolNotif.contains(event.target)) return;
+            aturPanel(false);
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !panelNotif.hidden) {
+                aturPanel(false);
+                tombolNotif.focus();
+            }
+        });
+    }
+
     // Toast singkat di bawah layar.
     var toastTimer = null;
     window.toast = function (msg) {

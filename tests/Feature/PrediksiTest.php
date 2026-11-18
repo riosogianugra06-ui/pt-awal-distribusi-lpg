@@ -229,7 +229,8 @@ class PrediksiTest extends TestCase
         $response->assertSee('Data belum cukup untuk prediksi');
         $response->assertDontSee('Prediksi periode berikutnya');
         $response->assertDontSee('Moving Average 3');
-        $response->assertDontSee('<svg', false);
+        // Grafik tidak tampil (ikon SVG lain di topbar, mis. lonceng, tidak dihitung).
+        $response->assertDontSee('Grafik aktual dan prediksi kebutuhan tabung');
     }
 
     public function test_bulan_berjalan_tidak_dihitung_dan_pengalihan_masuk_dijumlahkan(): void
