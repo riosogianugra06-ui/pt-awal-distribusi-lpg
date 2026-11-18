@@ -111,6 +111,67 @@ class PembagianKuotaTest extends TestCase
         $this->assertSame('melampaui_standar', $auditR3->data_baru['status_batas']);
     }
 
+    public function test_hitung_dan_simpan_menolak_tanpa_centang_tetapi_satu_pangkalan_tetap_bisa_disimpan(): void
+    {
+        $f = $this->siapkanContohLengkap();
+        $this->armada('Armada 1', 'Area 1');
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.pembagian.hitung', $f['saHarian']), [
+                'dicentang' => [],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.dicentang.0', 'Pilih minimal satu pangkalan');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [])
+            ->assertSessionHasErrors(['dicentang' => 'Pilih minimal satu pangkalan']);
+
+        $this->assertSame(0, KuotaHarian::query()
+            ->where('id_sa_harian', $f['saHarian']->id_sa_harian)
+            ->count());
+
+        // Satu pangkalan sudah cukup untuk menyimpan dan membuat rute otomatis.
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [$f['p1']->id_pangkalan],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $kuotaP1 = KuotaHarian::query()
+            ->where('id_sa_harian', $f['saHarian']->id_sa_harian)
+            ->where('id_pangkalan', $f['p1']->id_pangkalan)
+            ->firstOrFail();
+
+        $this->assertDatabaseHas('jadwal_rute', ['id_kuota' => $kuotaP1->id_kuota]);
+
+        // Pembagian tersimpan tetap bisa diubah: tambah lalu kurangi centang,
+        // dan sinkronisasi rute ikut menghapus jadwal yang tidak dipilih.
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [
+                    $f['p1']->id_pangkalan,
+                    $f['p2']->id_pangkalan,
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $idKuotaP2 = (int) KuotaHarian::query()
+            ->where('id_sa_harian', $f['saHarian']->id_sa_harian)
+            ->where('id_pangkalan', $f['p2']->id_pangkalan)
+            ->value('id_kuota');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.pembagian.simpan', $f['saHarian']), [
+                'dicentang' => [$f['p1']->id_pangkalan],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('kuota_harian', ['id_kuota' => $idKuotaP2]);
+        $this->assertDatabaseMissing('jadwal_rute', ['id_kuota' => $idKuotaP2]);
+        $this->assertDatabaseHas('jadwal_rute', ['id_kuota' => $kuotaP1->id_kuota]);
+    }
+
     public function test_setiap_baris_melampaui_standar_mendapat_audit_tersendiri_saat_disimpan(): void
     {
         $f = $this->siapkanContohLengkap();

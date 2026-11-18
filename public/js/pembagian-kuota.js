@@ -73,6 +73,16 @@
         return !!(kotak && kotak.checked);
     }
 
+    function adaPilihan() {
+        return barisTabel().some(function (tr) {
+            return dicentang(tr);
+        });
+    }
+
+    function tampilkanPesanTanpaPilihan() {
+        tampilkanPesan('bad', 'Pilih minimal satu pangkalan');
+    }
+
     function autoUsulan(tr) {
         var nilai = tr.getAttribute('data-auto');
         if (nilai === null || nilai === '') return null;
@@ -123,7 +133,9 @@
         var boleh = ringkasanTerakhir
             ? !!ringkasanTerakhir.boleh_simpan
             : (pernahBerubah ? false : bolehAwal);
-        tombolSimpan.disabled = sedangMemuat || !boleh;
+        // Tanpa pilihan, tombol tetap aktif agar pesan "Pilih minimal satu
+        // pangkalan" bisa ditampilkan saat ditekan.
+        tombolSimpan.disabled = sedangMemuat || (adaPilihan() && !boleh);
     }
 
     function tampilkanPesan(kelas, teks) {
@@ -259,6 +271,13 @@
 
     function muatPratinjau(pesanSukses) {
         if (!data.hitungUrl) return;
+
+        if (!adaPilihan()) {
+            sedangMemuat = false;
+            perbaruiTombolSimpan();
+            tampilkanPesanTanpaPilihan();
+            return;
+        }
 
         sedangMemuat = true;
         perbaruiTombolSimpan();
@@ -419,6 +438,12 @@
     }
 
     form.addEventListener('submit', function (e) {
+        if (!adaPilihan()) {
+            e.preventDefault();
+            tampilkanPesanTanpaPilihan();
+            return;
+        }
+
         if (tombolSimpan.disabled) {
             e.preventDefault();
             tampilkanPesan('bad', 'Pembagian belum dapat disimpan. Periksa jumlah kuota dan alasan perubahan.');

@@ -58,4 +58,17 @@
         noBtn.addEventListener('click', onNoClick);
         d.showModal();
     };
+
+    // Konfirmasi umum untuk form yang punya data-konfirmasi. Dialog hanya
+    // muncul sekali karena submit() tidak memicu event submit lagi.
+    $$('form[data-konfirmasi]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (typeof window.confirmBox !== 'function') return;
+
+            event.preventDefault();
+            window.confirmBox(form.getAttribute('data-konfirmasi') || 'Lanjutkan?', function () {
+                form.submit();
+            });
+        });
+    });
 })();

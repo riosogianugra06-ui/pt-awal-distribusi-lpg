@@ -27,7 +27,7 @@ class PembagianKuotaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'dicentang' => ['array', 'max:1000'],
+            'dicentang' => ['required', 'array', 'min:1', 'max:1000'],
             'dicentang.*' => ['integer', 'distinct', Rule::exists('pangkalan', 'id_pangkalan')],
             'usulan' => ['nullable', 'array'],
             'usulan.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
@@ -41,7 +41,9 @@ class PembagianKuotaRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'dicentang.required' => 'Pilih minimal satu pangkalan',
             'dicentang.array' => 'Daftar pangkalan yang dicentang tidak valid.',
+            'dicentang.min' => 'Pilih minimal satu pangkalan',
             'dicentang.max' => 'Terlalu banyak pangkalan dalam satu pembagian.',
             'dicentang.*.integer' => 'Pilihan pangkalan tidak valid.',
             'dicentang.*.distinct' => 'Pangkalan yang sama tidak boleh dicentang dua kali.',

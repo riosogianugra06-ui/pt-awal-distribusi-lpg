@@ -90,6 +90,18 @@ class PenggunaPemilikTest extends TestCase
         $this->assertDatabaseHas('users', ['id_user' => $pemilik->id_user, 'status' => 'aktif']);
     }
 
+    public function test_halaman_pengguna_memuat_konfirmasi_nonaktifkan_dan_reset(): void
+    {
+        $pemilik = User::factory()->create(['role' => 'pemilik', 'status' => 'aktif']);
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'aktif']);
+
+        $this->actingAs($pemilik)
+            ->get(route('pemilik.pengguna.index'))
+            ->assertOk()
+            ->assertSee('data-konfirmasi="Nonaktifkan akun '.$admin->username.'?"', false)
+            ->assertSee('data-konfirmasi="Reset kata sandi akun '.$admin->username.'?"', false);
+    }
+
     public function test_admin_nonaktif_tidak_bisa_login(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'status' => 'nonaktif']);

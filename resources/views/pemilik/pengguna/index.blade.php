@@ -28,11 +28,11 @@
                     <td>
                         @if($p->role === 'admin')
                             @if($p->status === 'aktif')
-                                <form method="POST" action="{{ route('pemilik.pengguna.nonaktifkan', $p) }}" style="display:inline">@csrf<button class="btn sec" type="submit">Nonaktifkan</button></form>
+                                <form method="POST" action="{{ route('pemilik.pengguna.nonaktifkan', $p) }}" style="display:inline" data-konfirmasi="Nonaktifkan akun {{ $p->username }}?">@csrf<button class="btn sec" type="submit">Nonaktifkan</button></form>
                             @else
                                 <form method="POST" action="{{ route('pemilik.pengguna.aktifkan', $p) }}" style="display:inline">@csrf<button class="btn" type="submit">Aktifkan</button></form>
                             @endif
-                            <form method="POST" action="{{ route('pemilik.pengguna.reset', $p) }}" style="display:inline">@csrf<button class="btn sec" type="submit">Reset Kata Sandi</button></form>
+                            <form method="POST" action="{{ route('pemilik.pengguna.reset', $p) }}" style="display:inline" data-konfirmasi="Reset kata sandi akun {{ $p->username }}?">@csrf<button class="btn sec" type="submit">Reset Kata Sandi</button></form>
                         @endif
                     </td>
                 </tr>
