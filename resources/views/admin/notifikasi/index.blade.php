@@ -10,8 +10,23 @@
         </p>
 
         @forelse ($notifikasi as $item)
+            @php
+                $pesan = $item->data['pesan'] ?? ($item->data['judul'] ?? 'Notifikasi');
+                $tanggal = $item->data['tanggal'] ?? null;
+
+                if ($tanggal === null && ! empty($item->data['id_jadwal'])) {
+                    $tanggal = \App\Models\JadwalRute::query()
+                        ->find((int) $item->data['id_jadwal'])?->tanggal?->toDateString();
+                }
+            @endphp
             <div class="box warn" role="status">
-                <div>{{ $item->data['pesan'] ?? ($item->data['judul'] ?? 'Notifikasi') }}</div>
+                <div>
+                    @if ($tanggal !== null && Route::has('admin.pengalihan.index'))
+                        <a href="{{ route('admin.pengalihan.index', ['tanggal' => $tanggal]) }}">{{ $pesan }}</a>
+                    @else
+                        {{ $pesan }}
+                    @endif
+                </div>
                 <small>
                     {{ $item->created_at?->locale('id')->translatedFormat('d M Y H:i') ?? '' }}
                 </small>

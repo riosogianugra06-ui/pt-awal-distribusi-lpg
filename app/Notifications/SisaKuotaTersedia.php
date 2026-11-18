@@ -14,6 +14,7 @@ class SisaKuotaTersedia extends Notification
         public string $kodePangkalan,
         public int $sisaKuota,
         public ?int $idJadwal = null,
+        public ?string $tanggal = null,
     ) {}
 
     /**
@@ -38,6 +39,7 @@ class SisaKuotaTersedia extends Notification
             'kode_pangkalan' => $this->kodePangkalan,
             'sisa_kuota' => $this->sisaKuota,
             'id_jadwal' => $this->idJadwal,
+            'tanggal' => $this->tanggal,
         ];
     }
 

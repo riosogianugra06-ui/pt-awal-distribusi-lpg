@@ -4,6 +4,8 @@ use App\Http\Controllers\Admin\DataMasterController;
 use App\Http\Controllers\Admin\JadwalRuteController;
 use App\Http\Controllers\Admin\NotifikasiController;
 use App\Http\Controllers\Admin\PembagianKuotaController;
+use App\Http\Controllers\Admin\PengalihanController;
+use App\Http\Controllers\Admin\RealisasiController;
 use App\Http\Controllers\Admin\SuratAlokasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BerandaController;
@@ -84,6 +86,23 @@ Route::middleware('auth')->group(function () {
         Route::post('/jadwal/{tanggal}/{jadwal}/hapus', [JadwalRuteController::class, 'hapus'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.hapus');
+
+        // Realisasi dan pengalihan (US-08). Endpoint cek hanya pratinjau;
+        // simpan selalu menghitung ulang sisa dan batas di server.
+        Route::get('/realisasi', [RealisasiController::class, 'index'])->name('realisasi.index');
+        Route::put('/realisasi/{realisasi}', [RealisasiController::class, 'koreksi'])
+            ->where('realisasi', '[0-9]+')
+            ->name('realisasi.koreksi');
+
+        Route::get('/pengalihan', [PengalihanController::class, 'index'])->name('pengalihan.index');
+        Route::post('/pengalihan/cek', [PengalihanController::class, 'cek'])->name('pengalihan.cek');
+        Route::post('/pengalihan/{realisasi?}', [PengalihanController::class, 'simpan'])
+            ->where('realisasi', '[0-9]+')
+            ->name('pengalihan.simpan');
+        Route::post('/pengalihan/{pengalihan}/notifikasi/{notif}/ulang', [PengalihanController::class, 'kirimUlang'])
+            ->where('pengalihan', '[0-9]+')
+            ->where('notif', '[0-9]+')
+            ->name('pengalihan.notifikasi.ulang');
 
         // Notifikasi database sisa kuota. Membuka daftar sekaligus menandai
         // seluruh notifikasi admin sebagai sudah dibaca.

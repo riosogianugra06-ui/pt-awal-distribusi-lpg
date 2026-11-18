@@ -81,8 +81,8 @@ tr.baris-kosong .usulan-input{border-color:var(--warnline);background:#fff}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12.5px;font-weight:600;border:1px solid}
 .pill.ok{background:var(--okbg);border-color:var(--okline)}.pill.bad{background:var(--badbg);border-color:var(--badline)}.pill.warn{background:var(--warnbg);border-color:var(--warnline)}
 .tabs{display:flex;gap:6px;margin-bottom:14px}
-.tabs button{border:1px solid var(--line);background:#eef2f7;border-radius:6px;padding:6px 16px;cursor:pointer;color:var(--mute)}
-.tabs button.on{background:#fff;border-color:var(--navy);color:var(--navy);font-weight:700}
+.tabs button,.tabs a{border:1px solid var(--line);background:#eef2f7;border-radius:6px;padding:6px 16px;cursor:pointer;color:var(--mute);text-decoration:none}
+.tabs button.on,.tabs a.on{background:#fff;border-color:var(--navy);color:var(--navy);font-weight:700}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .hash{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}

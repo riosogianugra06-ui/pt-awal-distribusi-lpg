@@ -5,6 +5,7 @@ namespace App\Services\WhatsApp;
 use App\Jobs\KirimNotifikasiWa;
 use App\Models\JadwalRute;
 use App\Models\NotifikasiWa;
+use App\Models\Pengalihan;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Support\Carbon;
@@ -155,6 +156,63 @@ class NotifikasiWaService
     }
 
     /**
+     * Buat notifikasi tambahan kuota untuk pangkalan penerima pengalihan.
+     *
+     * Baris dibuat di dalam transaksi pemanggil. Job baru di-dispatch setelah
+     * transaksi commit agar pesan tidak terkirim bila penyimpanan dibatalkan.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function kirimTambahanKuota(User $aktor, Pengalihan $pengalihan): NotifikasiWa
+    {
+        $notif = DB::transaction(function () use ($aktor, $pengalihan) {
+            $pengalihan->loadMissing('pangkalanTujuan');
+
+            $pangkalan = $pengalihan->pangkalanTujuan;
+            if ($pangkalan === null) {
+                throw new InvalidArgumentException('Pangkalan penerima pengalihan tidak ditemukan.');
+            }
+
+            $nomor = $this->nomor62((string) $pangkalan->no_wa);
+            if ($nomor === '') {
+                throw new InvalidArgumentException(
+                    'Pangkalan '.$pangkalan->kode_pangkalan.' belum punya nomor WhatsApp.'
+                );
+            }
+
+            $notif = NotifikasiWa::create([
+                'id_pangkalan' => (int) $pangkalan->id_pangkalan,
+                'jenis_notif' => 'tambahan_kuota',
+                'pesan' => PesanTemplate::tambahanKuota($pengalihan),
+                'status_kirim' => 'menunggu',
+                'waktu_kirim' => null,
+                'nomor_tujuan' => $nomor,
+                'id_jadwal' => null,
+                'id_pengalihan' => (int) $pengalihan->id_pengalihan,
+                'percobaan' => 0,
+                'id_pesan_gateway' => null,
+                'respons_gateway' => null,
+            ]);
+
+            $this->auditLogger->catat(
+                $aktor,
+                'notifikasi_wa',
+                (int) $notif->id_notif,
+                'tambah',
+                null,
+                $this->dataAudit($notif),
+                'Notifikasi WhatsApp tambahan kuota dibuat.'
+            );
+
+            return $notif;
+        });
+
+        $this->dispatchSetelahCommit($notif);
+
+        return $notif;
+    }
+
+    /**
      * Reset notifikasi gagal ke menunggu lalu dispatch ulang job yang sama.
      */
     public function kirimUlang(User $aktor, NotifikasiWa $notif): void
@@ -276,6 +334,25 @@ class NotifikasiWaService
         }
 
         return mb_substr($digit, 0, 20);
+    }
+
+    /**
+     * Dispatch job segera bila tidak ada transaksi, atau setelah commit bila ada.
+     */
+    private function dispatchSetelahCommit(NotifikasiWa $notif): void
+    {
+        $kirim = static function () use ($notif): void {
+            KirimNotifikasiWa::dispatch((int) $notif->id_notif)
+                ->delay(now()->addSeconds(2));
+        };
+
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit($kirim);
+
+            return;
+        }
+
+        $kirim();
     }
 
     /**
