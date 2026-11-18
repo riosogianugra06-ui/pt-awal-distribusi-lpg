@@ -36,6 +36,10 @@
     $peran = auth()->user()->role ?? 'admin';
     $menu = $menuPeran[$peran] ?? [];
     $routeAktif = Route::currentRouteName();
+    $jumlahNotif = 0;
+    if ($peran === 'admin' && auth()->check()) {
+        $jumlahNotif = auth()->user()->unreadNotifications()->count();
+    }
     // Sorot menu juga pada sub-halaman modul yang sama (mis. admin.sa.create
     // tetap menyorot menu admin.sa.index).
     $prefixRute = static fn (?string $nama): string => $nama === null
@@ -49,6 +53,16 @@
             <b class="nama-sistem">Sistem Distribusi Kuota Gas Elpiji</b>
         </span>
         <span class="who">
+            @if ($peran === 'admin')
+                <a class="bel" href="{{ route('admin.notifikasi.index') }}"
+                   aria-label="Notifikasi ({{ $jumlahNotif }} belum dibaca)" title="Notifikasi"
+                   style="text-decoration:none">
+                    <span aria-hidden="true">&#128276;</span>
+                    @if ($jumlahNotif > 0)
+                        <span class="titik">{{ $jumlahNotif }}</span>
+                    @endif
+                </a>
+            @endif
             @hasSection('lonceng')
                 @yield('lonceng')
             @endif

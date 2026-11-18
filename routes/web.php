@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DataMasterController;
 use App\Http\Controllers\Admin\JadwalRuteController;
+use App\Http\Controllers\Admin\NotifikasiController;
 use App\Http\Controllers\Admin\PembagianKuotaController;
 use App\Http\Controllers\Admin\SuratAlokasiController;
 use App\Http\Controllers\Auth\LoginController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Pemilik\PenggunaController;
 use App\Http\Controllers\PrediksiController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\Supir\JadwalSayaController;
+use App\Http\Controllers\Supir\KonfirmasiRealisasiController;
 use Illuminate\Support\Facades\Route;
 
 // ===== Tamu =====
@@ -82,12 +84,22 @@ Route::middleware('auth')->group(function () {
         Route::post('/jadwal/{tanggal}/{jadwal}/hapus', [JadwalRuteController::class, 'hapus'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.hapus');
+
+        // Notifikasi database sisa kuota. Membuka daftar sekaligus menandai
+        // seluruh notifikasi admin sebagai sudah dibaca.
+        Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
     });
 
     // Supir
     Route::middleware('role:supir')->prefix('supir')->name('supir.')->group(function () {
         Route::get('/jadwal', [JadwalSayaController::class, 'index'])->name('jadwal');
         Route::get('/jadwal/{jadwal}', [JadwalSayaController::class, 'show'])->name('jadwal.show')->where('jadwal', '[0-9]+');
+        Route::get('/jadwal/{jadwal}/konfirmasi', [KonfirmasiRealisasiController::class, 'create'])
+            ->where('jadwal', '[0-9]+')
+            ->name('konfirmasi.create');
+        Route::post('/jadwal/{jadwal}/konfirmasi', [KonfirmasiRealisasiController::class, 'store'])
+            ->where('jadwal', '[0-9]+')
+            ->name('konfirmasi.store');
     });
 
     // Pemilik

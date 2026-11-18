@@ -19,8 +19,18 @@ class JadwalRutePolicy
         if ($jadwal->armada === null) {
             return false;
         }
+
         return (int) $jadwal->armada->id_supir === (int) $user->id_user
             && $jadwal->tanggal->isToday();
+    }
+
+    /**
+     * Supir hanya boleh mengonfirmasi jadwal armadanya sendiri pada hari ini
+     * (docs/06-keamanan.md bagian 1).
+     */
+    public function konfirmasi(User $user, JadwalRute $jadwal): bool
+    {
+        return $this->view($user, $jadwal);
     }
 
     /**

@@ -18,6 +18,7 @@ class JadwalSayaController extends Controller
         $rute = collect();
         if ($armada) {
             $rute = JadwalRute::where('id_armada', $armada->id_armada)
+                ->with(['kuotaHarian.pangkalan', 'realisasi'])
                 ->whereDate('tanggal', $tanggal)
                 ->orderBy('urutan_kunjungan')
                 ->get();
@@ -29,6 +30,8 @@ class JadwalSayaController extends Controller
     public function show(JadwalRute $jadwal)
     {
         Gate::authorize('view', $jadwal);
+
+        $jadwal->load(['kuotaHarian.pangkalan', 'realisasi']);
 
         return view('supir.jadwal_detail', ['jadwal' => $jadwal]);
     }

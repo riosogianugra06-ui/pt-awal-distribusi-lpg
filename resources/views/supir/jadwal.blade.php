@@ -27,6 +27,7 @@
                         $kuota = $jadwal->kuotaHarian?->kuota_tabung ?? 0;
                         $status = $jadwal->kuotaHarian?->status_batas ?? 'aman';
                         $alamat = $jadwal->kuotaHarian?->pangkalan?->alamat;
+                        $realisasi = $jadwal->realisasi;
                     @endphp
                     <div class="item">
                         <b>{{ $jadwal->urutan_kunjungan }}. {{ $jadwal->kuotaHarian?->pangkalan?->kode_pangkalan }}</b>
@@ -37,7 +38,13 @@
                         <div style="margin-top:6px;">
                             <b>Kuota: {{ number_format($kuota, 0, ',', '.') }} tabung</b>
                         </div>
-                        <a class="btn big" href="{{ route('supir.jadwal.show', $jadwal) }}" style="width:100%;margin-top:6px;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none">Konfirmasi</a>
+                        @if ($realisasi)
+                            <div class="ok" style="margin-top:6px">
+                                Sudah dikonfirmasi ({{ number_format($realisasi->tabung_terkirim, 0, ',', '.') }} tabung)
+                            </div>
+                        @else
+                            <a class="btn big" href="{{ route('supir.jadwal.show', $jadwal) }}" style="width:100%;margin-top:6px;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none">Konfirmasi</a>
+                        @endif
                     </div>
                 @endforeach
             @else
