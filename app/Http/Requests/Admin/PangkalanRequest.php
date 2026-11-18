@@ -56,6 +56,14 @@ class PangkalanRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // Indeks boleh diketik dengan desimal Indonesia (mis. 0,004054).
+        // Normalisasi ke titik sebelum aturan numeric/between dijalankan.
+        $indeks = $this->input('indeks');
+        if (is_string($indeks)) {
+            $indeks = str_replace(',', '.', $indeks);
+            $this->merge(['indeks' => $indeks === '' ? null : $indeks]);
+        }
+
         $noWa = $this->input('no_wa');
         if (is_string($noWa)) {
             $noWa = preg_replace('/[\s\-()]/', '', $noWa);
