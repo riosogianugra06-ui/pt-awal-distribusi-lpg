@@ -67,7 +67,7 @@ th,td{padding:7px 10px;border-bottom:1px solid #e4e9ef;text-align:left;white-spa
 th{background:var(--head);color:var(--navy);font-size:13px;position:sticky;top:0;z-index:1}
 tr:last-child td{border-bottom:0}
 td.c,th.c{text-align:center}
-td.r{text-align:right}
+td.r,th.r{text-align:right}
 tr.sel td{background:#eaf2fb}
 tr.click{cursor:pointer}
 .ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}.mute{color:var(--mute)}

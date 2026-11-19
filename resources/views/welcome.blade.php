@@ -1,8 +1,3 @@
-{{--
-    Halaman sementara untuk route '/'. Belum ada fitur login (dikerjakan di tugas lain),
-    jadi halaman ini hanya penanda bahwa aplikasi berjalan. Tanpa @vite/Tailwind
-    sesuai AGENTS.md (CSS lokal di public/css/app.css).
---}}
 <!doctype html>
 <html lang="id">
 <head>
@@ -17,7 +12,8 @@
     <div class="loginwrap">
         <div class="login" style="text-align:center">
             <h2>{{ config('app.name') }}</h2>
-            <p>Halaman login dan fitur akan ditambahkan pada tugas berikutnya.</p>
+            <p>Silakan masuk untuk menggunakan sistem.</p>
+            <a class="btn" href="{{ route('login') }}">Masuk</a>
         </div>
     </div>
 </div>

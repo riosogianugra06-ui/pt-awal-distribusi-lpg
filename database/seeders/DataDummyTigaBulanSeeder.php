@@ -38,6 +38,8 @@ class DataDummyTigaBulanSeeder extends Seeder
         'kuota_harian',
         'sa_harian',
         'surat_alokasi',
+        'indeks_bulanan',
+        'pengambilan_historis',
         'armada',
         'pangkalan',
         'audit_logs',
@@ -52,6 +54,14 @@ class DataDummyTigaBulanSeeder extends Seeder
         ['kode' => 'PKL-005', 'indeks' => '0.005000', 'frekuensi' => 2, 'besar' => false],
         ['kode' => 'PKL-006', 'indeks' => '0.008000', 'frekuensi' => 3, 'besar' => false],
     ];
+
+    /**
+     * Pangkalan yang tetap dibuat, tetapi tidak diberi kuota/realisasi/pengalihan.
+     * Dipakai DataUjiSeeder agar PKL-009 baru dan belum punya data operasional.
+     *
+     * @var array<int, string>
+     */
+    public array $kodeTanpaOperasional = [];
 
     /** @var array<int, array{kode: string, nomor: int, area: string, indeks: float, frekuensi: int, besar: bool}> */
     private array $pangkalan = [];
@@ -429,6 +439,10 @@ class DataDummyTigaBulanSeeder extends Seeder
 
         $hariKirim = [];
         foreach ($this->pangkalan as $id => $p) {
+            if (in_array($p['kode'], $this->kodeTanpaOperasional, true)) {
+                continue;
+            }
+
             $hariKirim[$id] = $this->polaHariKirim($p['nomor'], $p['frekuensi']);
         }
 

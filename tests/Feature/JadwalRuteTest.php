@@ -462,6 +462,7 @@ class JadwalRuteTest extends TestCase
         $this->assertSame('PKL-002', $hasil['belum_terjadwal'][0]['kode_pangkalan']);
 
         $jadwal = JadwalRute::query()
+            ->with('kuotaHarian.pangkalan')
             ->where('id_armada', $armada->id_armada)
             ->orderBy('urutan_kunjungan')
             ->get();
