@@ -263,6 +263,160 @@ class KpiService
     }
 
     /**
+     * Data rekap satu bulan kalender per pangkalan.
+     *
+     * Sumber angkanya sama dengan ringkasan KPI:
+     * - total kuota = seluruh kuota yang punya jadwal pada bulan itu;
+     * - terkirim, sisa, dan hari kirim = realisasi berstatus
+     *   dikonfirmasi/dikoreksi;
+     * - pengalihan keluar/masuk = pengalihan pada bulan itu dari realisasi
+     *   yang sudah dikonfirmasi/dikoreksi.
+     *
+     * Hanya pangkalan yang memiliki salah satu data di atas yang dimasukkan,
+     * sehingga bulan tanpa data menghasilkan daftar kosong.
+     *
+     * @return array{
+     *     bulan: string,
+     *     dari: Carbon,
+     *     sampai: Carbon,
+     *     ringkasan: array<string, int>,
+     *     pangkalan: Collection<int, array<string, mixed>>
+     * }
+     */
+    public function rekapBulanan(CarbonInterface|string $bulan): array
+    {
+        $awal = $this->tanggal($bulan)->startOfMonth();
+        $akhir = $awal->copy()->endOfMonth()->startOfDay();
+
+        $kuota = DB::table('kuota_harian as k')
+            ->join('jadwal_rute as j', 'j.id_kuota', '=', 'k.id_kuota')
+            ->whereDate('j.tanggal', '>=', $awal->toDateString())
+            ->whereDate('j.tanggal', '<=', $akhir->toDateString())
+            ->select('k.id_pangkalan')
+            ->selectRaw('COALESCE(SUM(k.kuota_tabung), 0) as total_kuota')
+            ->groupBy('k.id_pangkalan')
+            ->get()
+            ->mapWithKeys(static fn ($baris): array => [
+                (int) $baris->id_pangkalan => (int) $baris->total_kuota,
+            ])
+            ->all();
+
+        $realisasi = DB::table('realisasi as r')
+            ->join('jadwal_rute as j', 'j.id_jadwal', '=', 'r.id_jadwal')
+            ->join('kuota_harian as k', 'k.id_kuota', '=', 'j.id_kuota')
+            ->whereIn('r.status', ['dikonfirmasi', 'dikoreksi'])
+            ->whereDate('j.tanggal', '>=', $awal->toDateString())
+            ->whereDate('j.tanggal', '<=', $akhir->toDateString())
+            ->select('k.id_pangkalan')
+            ->selectRaw('COALESCE(SUM(r.tabung_terkirim), 0) as total_terkirim')
+            ->selectRaw('COALESCE(SUM(r.sisa_kuota), 0) as total_sisa')
+            ->selectRaw('COUNT(DISTINCT j.tanggal) as hari_kirim')
+            ->groupBy('k.id_pangkalan')
+            ->get()
+            ->mapWithKeys(static fn ($baris): array => [
+                (int) $baris->id_pangkalan => [
+                    'total_terkirim' => (int) $baris->total_terkirim,
+                    'total_sisa' => (int) $baris->total_sisa,
+                    'hari_kirim' => (int) $baris->hari_kirim,
+                ],
+            ])
+            ->all();
+
+        $pengalihanKeluar = DB::table('pengalihan as t')
+            ->join('realisasi as r', 'r.id_realisasi', '=', 't.id_realisasi')
+            ->join('jadwal_rute as j', 'j.id_jadwal', '=', 'r.id_jadwal')
+            ->join('kuota_harian as k', 'k.id_kuota', '=', 'j.id_kuota')
+            ->whereIn('r.status', ['dikonfirmasi', 'dikoreksi'])
+            ->whereDate('t.tanggal', '>=', $awal->toDateString())
+            ->whereDate('t.tanggal', '<=', $akhir->toDateString())
+            ->select('k.id_pangkalan')
+            ->selectRaw('COALESCE(SUM(t.jumlah_dialihkan), 0) as jumlah')
+            ->groupBy('k.id_pangkalan')
+            ->get()
+            ->mapWithKeys(static fn ($baris): array => [
+                (int) $baris->id_pangkalan => (int) $baris->jumlah,
+            ])
+            ->all();
+
+        $pengalihanMasuk = DB::table('pengalihan as t')
+            ->join('realisasi as r', 'r.id_realisasi', '=', 't.id_realisasi')
+            ->whereIn('r.status', ['dikonfirmasi', 'dikoreksi'])
+            ->whereDate('t.tanggal', '>=', $awal->toDateString())
+            ->whereDate('t.tanggal', '<=', $akhir->toDateString())
+            ->select('t.id_pangkalan_tujuan')
+            ->selectRaw('COALESCE(SUM(t.jumlah_dialihkan), 0) as jumlah')
+            ->groupBy('t.id_pangkalan_tujuan')
+            ->get()
+            ->mapWithKeys(static fn ($baris): array => [
+                (int) $baris->id_pangkalan_tujuan => (int) $baris->jumlah,
+            ])
+            ->all();
+
+        $idPangkalan = array_values(array_unique(array_merge(
+            array_keys($kuota),
+            array_keys($realisasi),
+            array_keys($pengalihanKeluar),
+            array_keys($pengalihanMasuk),
+        )));
+
+        $indeks = [];
+        $daftar = collect();
+
+        if ($idPangkalan !== []) {
+            $indeks = DB::table('indeks_bulanan')
+                ->whereDate('bulan', $awal->toDateString())
+                ->whereIn('id_pangkalan', $idPangkalan)
+                ->pluck('indeks', 'id_pangkalan')
+                ->mapWithKeys(static fn ($nilai, $id): array => [(int) $id => $nilai])
+                ->all();
+
+            $daftar = Pangkalan::query()
+                ->whereIn('id_pangkalan', $idPangkalan)
+                ->orderBy('kode_pangkalan')
+                ->get()
+                ->map(function (Pangkalan $pangkalan) use (
+                    $kuota,
+                    $realisasi,
+                    $pengalihanKeluar,
+                    $pengalihanMasuk,
+                    $indeks
+                ): array {
+                    $id = (int) $pangkalan->id_pangkalan;
+                    $totalKuota = (int) ($kuota[$id] ?? 0);
+                    $totalTerkirim = (int) ($realisasi[$id]['total_terkirim'] ?? 0);
+                    $indeksBulan = $indeks[$id] ?? null;
+
+                    return [
+                        'id_pangkalan' => $id,
+                        'kode_pangkalan' => (string) $pangkalan->kode_pangkalan,
+                        'nama_pangkalan' => (string) $pangkalan->nama_pangkalan,
+                        'nama' => (string) $pangkalan->nama_pangkalan,
+                        'area' => (string) $pangkalan->area,
+                        'indeks_bulan' => $indeksBulan === null ? null : (string) $indeksBulan,
+                        'hari_kirim' => (int) ($realisasi[$id]['hari_kirim'] ?? 0),
+                        'total_kuota' => $totalKuota,
+                        'total_terkirim' => $totalTerkirim,
+                        'total_sisa' => (int) ($realisasi[$id]['total_sisa'] ?? 0),
+                        'pengalihan_keluar' => (int) ($pengalihanKeluar[$id] ?? 0),
+                        'pengalihan_masuk' => (int) ($pengalihanMasuk[$id] ?? 0),
+                        'rasio_ambil_persen' => $totalKuota > 0
+                            ? round(($totalTerkirim / $totalKuota) * 100, 1)
+                            : null,
+                    ];
+                })
+                ->values();
+        }
+
+        return [
+            'bulan' => $awal->format('Y-m'),
+            'dari' => $awal,
+            'sampai' => $akhir,
+            'ringkasan' => $this->ringkasan($awal, $akhir),
+            'pangkalan' => $daftar,
+        ];
+    }
+
+    /**
      * @return Collection<int, string>
      */
     public function daftarArea(): Collection

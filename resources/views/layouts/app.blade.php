@@ -23,7 +23,7 @@
             ['route' => 'admin.pengalihan.index', 'label' => 'Realisasi & Pengalihan'],
             ['route' => 'kpi.index', 'label' => 'Kinerja Pangkalan'],
             ['route' => 'prediksi.index', 'label' => 'Prediksi Kebutuhan'],
-            ['route' => 'admin.rekap.unduh', 'label' => 'Rekap Bulanan'],
+            ['route' => 'admin.rekap.index', 'label' => 'Rekap Bulanan'],
         ],
         'pemilik' => [
             ['route' => 'beranda', 'label' => 'Beranda'],

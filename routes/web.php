@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\NotifikasiController;
 use App\Http\Controllers\Admin\PembagianKuotaController;
 use App\Http\Controllers\Admin\PengalihanController;
 use App\Http\Controllers\Admin\RealisasiController;
+use App\Http\Controllers\Admin\RekapController;
 use App\Http\Controllers\Admin\SuratAlokasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BerandaController;
@@ -118,6 +119,10 @@ Route::middleware('auth')->group(function () {
             ->where('id', '[0-9a-fA-F-]{36}')
             ->name('notifikasi.buka');
         Route::post('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
+
+        // Rekap bulanan (US-13). Unduhan memakai bulan berformat YYYY-MM.
+        Route::get('/rekap', [RekapController::class, 'index'])->name('rekap.index');
+        Route::get('/rekap/unduh', [RekapController::class, 'unduh'])->name('rekap.unduh');
     });
 
     // Supir

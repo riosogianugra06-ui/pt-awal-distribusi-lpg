@@ -289,6 +289,7 @@ class AuditLogController extends Controller
             'realisasi' => 'Realisasi',
             'pengalihan' => 'Pengalihan',
             'notifikasi_wa' => 'Notifikasi WhatsApp',
+            'rekap_bulanan' => 'Rekap bulanan',
             'audit_logs' => 'Audit log',
             'audit_chain_head' => 'Kepala rantai audit',
             default => $this->labelFallback($tabel),
