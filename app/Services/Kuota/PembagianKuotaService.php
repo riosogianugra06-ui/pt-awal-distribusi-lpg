@@ -26,6 +26,7 @@ class PembagianKuotaService
         private BatasPangkalanService $batas,
         private AuditLogger $auditLogger,
         private JadwalRuteService $jadwalRute,
+        private IndeksBulananService $indeksBulanan,
     ) {}
 
     /**
@@ -48,6 +49,7 @@ class PembagianKuotaService
         $daftar = $this->daftarPangkalan($eksisting);
 
         $mingguan = $this->mingguan($saHarian);
+        $petaIndeks = $this->indeksBulanan->petaIndeks($daftar, $saHarian->tanggal);
         $hasil = null;
         $petaBaris = [];
 
@@ -69,7 +71,7 @@ class PembagianKuotaService
             $terkunci = $this->terkunci($kuotaLama);
 
             $jatah = $this->engine->jatahMingguan(
-                $pangkalan->indeks === null ? null : (string) $pangkalan->indeks,
+                $petaIndeks[$id] ?? null,
                 $mingguan
             );
             $usulanAuto = $this->engine->usulanAwal($jatah, (int) $pangkalan->frekuensi_kirim);
@@ -112,7 +114,7 @@ class PembagianKuotaService
                 'kode_pangkalan' => (string) $pangkalan->kode_pangkalan,
                 'nama_pangkalan' => (string) $pangkalan->nama_pangkalan,
                 'area' => (string) $pangkalan->area,
-                'indeks' => $pangkalan->indeks === null ? null : (string) $pangkalan->indeks,
+                'indeks' => $petaIndeks[$id] ?? null,
                 'frekuensi_kirim' => (int) $pangkalan->frekuensi_kirim,
                 'pangkalan_besar' => (bool) $pangkalan->pangkalan_besar,
                 'jatah' => $jatah,
@@ -222,6 +224,7 @@ class PembagianKuotaService
                 ))
                 ->get()
                 ->keyBy('id_pangkalan');
+            $petaIndeks = $this->indeksBulanan->petaIndeks($petaPangkalan, $sa->tanggal);
 
             $petaBaru = [];
             foreach ($hasil->baris as $baris) {
@@ -267,7 +270,7 @@ class PembagianKuotaService
 
                 $pangkalan = $petaPangkalan->get($id);
                 $jatah = $this->engine->jatahMingguan(
-                    $pangkalan?->indeks === null ? null : (string) $pangkalan->indeks,
+                    $petaIndeks[$id] ?? null,
                     $mingguan
                 );
                 $usulanAuto = $this->engine->usulanAwal(

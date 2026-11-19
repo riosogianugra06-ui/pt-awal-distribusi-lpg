@@ -50,7 +50,7 @@ Teknik inti per konsentrasi:
 6. Supir mengantar, menerima tanda tangan surat jalan, lalu mengonfirmasi jumlah terkirim di sistem.
 7. Bila ada sisa, admin mendapat notifikasi, memilih pangkalan penerima (boleh lintas area), sistem memeriksa batas,
    mencatat pengalihan, dan mengirim WhatsApp ke penerima.
-8. KPI dashboard diperbarui dari realisasi; admin dapat memakai saran indeks 3 bulan untuk memperbarui data master.
+8. KPI dashboard diperbarui dari realisasi; indeks pangkalan dihitung otomatis setiap awal bulan dari pengambilan tiga bulan sebelumnya.
 9. Pemilik melihat KPI, prediksi SES + MAPE, dan dapat memverifikasi rantai audit log.
 
 ## Batasan (di luar ruang lingkup)
@@ -60,7 +60,8 @@ Teknik inti per konsentrasi:
 3. Prediksi SES hanya referensi; **tidak** mengubah kuota otomatis.
 4. Audit log berantai hanya **mendeteksi** perubahan, tidak mencegah.
 5. Penanda pangkalan besar ditetapkan admin (kebijakan perusahaan), bukan kriteria otomatis.
-   Indeks pangkalan hanya disarankan sistem; keputusan akhir tetap pada admin.
+   Indeks pangkalan dihitung otomatis setiap awal bulan; keputusan akhir usulan kuota tetap pada admin
+   melalui penyesuaian manual di halaman Pembagian Kuota.
 
 ## Target kualitas (dari PRD)
 
@@ -81,7 +82,7 @@ Teknik inti per konsentrasi:
 | SA (Surat Alokasi) | Dokumen mingguan Pertamina berisi jumlah tabung **untuk agen** per tanggal (bukan per pangkalan). Tidak direvisi, hanya ditambah. |
 | SA harian | Jumlah tabung SA pada satu tanggal. |
 | SA minggu | Jumlah seluruh SA harian dalam satu dokumen SA. |
-| Indeks pangkalan | Porsi pangkalan terhadap total pengambilan (dari pengambilan 3 bulan sebelumnya). Contoh 0,004054. |
+| Indeks pangkalan | Porsi pengambilan pangkalan terhadap total pengambilan semua pangkalan aktif pada tiga bulan kalender sebelumnya. Dihitung otomatis setiap awal bulan; contoh 0,004054. |
 | Frekuensi kirim | Berapa kali per minggu pangkalan dikirimi gas. |
 | Jatah mingguan | ROUND(indeks × SA minggu). |
 | Usulan awal | Jatah mingguan ÷ frekuensi kirim, dibulatkan ke bawah ke kelipatan 5. |

@@ -7,15 +7,14 @@
         // Tab aktif: old('_form') dipakai agar form yang gagal validasi kembali
         // terbuka pada tab yang benar, meskipun halaman sebelumnya tanpa ?tab.
         $formDariOld = old('_form');
-        $tabAktif = in_array($formDariOld, ['pangkalan', 'supir', 'armada'], true)
+        $tabAktif = in_array($formDariOld, ['pangkalan', 'supir', 'armada', 'pengambilan'], true)
             ? $formDariOld
-            : (in_array($tab, ['pangkalan', 'supir', 'armada'], true) ? $tab : 'pangkalan');
+            : (in_array($tab, ['pangkalan', 'supir', 'armada', 'pengambilan'], true) ? $tab : 'pangkalan');
 
         $q = (string) request('q', '');
         $filterArea = (string) request('area', '');
 
-        // Data yang sedang diubah. Sumbernya: ?ubah=<id> pada tab yang aktif
-        // (juga dipakai KPI "Pakai indeks saran": ?ubah=<id>&indeks=<nilai>),
+        // Data yang sedang diubah. Sumbernya: ?ubah=<id> pada tab yang aktif,
         // atau _id dari old() setelah validasi gagal.
         $idUbah = $formDariOld !== null
             ? (filled(old('_id')) ? (int) old('_id') : null)
@@ -72,14 +71,6 @@
             ->filter(static fn ($item) => $item->id_supir !== null)
             ->keyBy(static fn ($item) => (int) $item->id_supir);
 
-        $nilaiIndeks = old('indeks');
-        if ($nilaiIndeks === null) {
-            $nilaiIndeks = request()->filled('indeks')
-                ? request('indeks')
-                : $pangkalanForm?->indeks;
-        }
-        $nilaiIndeks = $nilaiIndeks === null ? '' : str_replace('.', ',', (string) $nilaiIndeks);
-
         $urlHalaman = static function (int $halaman) use ($q, $filterArea) {
             $parameter = ['tab' => 'pangkalan', 'page' => $halaman];
             if ($q !== '') {
@@ -109,7 +100,6 @@
 
         $dataHalaman = [
             'pangkalan' => $pangkalanForm === null ? null : [
-                'indeks' => $pangkalanForm->indeks === null ? null : (string) $pangkalanForm->indeks,
                 'frekuensi_kirim' => (int) $pangkalanForm->frekuensi_kirim,
                 'pangkalan_besar' => (bool) $pangkalanForm->pangkalan_besar,
             ],
@@ -135,6 +125,11 @@
             href="{{ route('admin.pangkalan.index', ['tab' => 'armada']) }}" role="tab"
             @if ($tabAktif === 'armada') aria-selected="true" @endif>
             Armada
+        </a>
+        <a class="{{ $tabAktif === 'pengambilan' ? 'on' : '' }}"
+            href="{{ route('admin.pangkalan.index', ['tab' => 'pengambilan']) }}" role="tab"
+            @if ($tabAktif === 'pengambilan') aria-selected="true" @endif>
+            Pengambilan Awal
         </a>
     </div>
 
@@ -172,7 +167,7 @@
                     <th>Nama</th>
                     <th>Area</th>
                     <th>No. WhatsApp</th>
-                    <th class="r">Indeks</th>
+                    <th class="r">Indeks terbaru</th>
                     <th class="c">Frekuensi/minggu</th>
                     <th class="r">Kontrak bulanan</th>
                     <th>Besar</th>
@@ -182,16 +177,18 @@
                 </thead>
                 <tbody>
                 @forelse ($pangkalan as $item)
+                    @php $indeksItem = $indeksPangkalan->get($item->id_pangkalan); @endphp
                     <tr>
                         <td><b>{{ $item->kode_pangkalan }}</b></td>
                         <td>{{ $item->nama_pangkalan }}</td>
                         <td>{{ $item->area }}</td>
                         <td>{{ $item->no_wa }}</td>
                         <td class="r">
-                            @if ($item->indeks === null)
-                                <span class="warn">kosong</span>
+                            @if ($indeksItem === null || $indeksItem->indeks === null)
+                                <span class="mute">Belum ada</span>
                             @else
-                                {{ number_format((float) $item->indeks, 6, ',', '.') }}
+                                {{ number_format((float) $indeksItem->indeks, 6, ',', '.') }}
+                                <div><small class="mute">{{ $indeksItem->bulan->translatedFormat('M Y') }}</small></div>
                             @endif
                         </td>
                         <td class="c">{{ (int) $item->frekuensi_kirim }}</td>
@@ -261,6 +258,9 @@
                 $aksiForm = $pangkalanForm === null
                     ? route('admin.pangkalan.store')
                     : route('admin.pangkalan.update', $pangkalanForm);
+                $indeksForm = $pangkalanForm === null
+                    ? null
+                    : $indeksPangkalan->get($pangkalanForm->id_pangkalan);
             @endphp
 
             <form id="form-pangkalan" method="POST" action="{{ $aksiForm }}" class="card"
@@ -321,12 +321,22 @@
                         @error('kontrak_bulanan')<small class="bad">{{ $message }}</small>@enderror
                     </label>
 
-                    <label class="f">Indeks
-                        <input type="text" name="indeks" id="p-indeks" inputmode="decimal"
-                            value="{{ $nilaiIndeks }}" placeholder="0,004054" autocomplete="off">
-                        @error('indeks')<small class="bad">{{ $message }}</small>@enderror
-                        <small class="mute" style="font-weight:400">Gunakan koma, mis. 0,004054.</small>
-                    </label>
+                    <div class="f" style="flex:1;min-width:260px">Indeks (otomatis)
+                        <div class="note" style="margin:0;font-weight:400">
+                            @if ($indeksForm !== null && $indeksForm->indeks !== null)
+                                <b>Indeks {{ $indeksForm->bulan->translatedFormat('F Y') }}:</b>
+                                {{ number_format((float) $indeksForm->indeks, 6, ',', '.') }}
+                                <small class="mute">
+                                    (otomatis dari {{ $indeksForm->periode_dari->translatedFormat('M') }}–{{ $indeksForm->periode_sampai->translatedFormat('M Y') }})
+                                </small>
+                            @else
+                                Belum ada data pengambilan.
+                            @endif
+                        </div>
+                        <small class="mute" style="font-weight:400">
+                            Indeks dihitung otomatis setiap tanggal 1 dari pengambilan tiga bulan kalender sebelumnya.
+                        </small>
+                    </div>
 
                     <label class="f">Frekuensi kirim/minggu
                         <select name="frekuensi_kirim" id="p-frekuensi">
@@ -365,10 +375,10 @@
                         <label class="f" style="margin-top:8px">Alasan
                             <textarea name="alasan" id="p-alasan" rows="2"
                                 @if ($errors->has('alasan') || old('alasan')) required @endif
-                                placeholder="Wajib bila indeks, frekuensi kirim, atau penanda pangkalan besar berubah">{{ old('alasan') }}</textarea>
+                                placeholder="Wajib bila frekuensi kirim atau penanda pangkalan besar berubah">{{ old('alasan') }}</textarea>
                             @error('alasan')<small class="bad">{{ $message }}</small>@enderror
                             <small class="mute" style="font-weight:400">
-                                Perubahan indeks, frekuensi kirim, atau penanda besar wajib disertai alasan dan dicatat pada audit log.
+                                Perubahan frekuensi kirim atau penanda besar wajib disertai alasan dan dicatat pada audit log.
                             </small>
                         </label>
                     </div>
@@ -510,7 +520,7 @@
                 </form>
             @endif
         @endif
-    @else
+    @elseif ($tabAktif === 'armada')
         <div class="row">
             <a class="btn" href="{{ route('admin.pangkalan.index', ['tab' => 'armada', 'tambah' => 1]) }}">
                 + Tambah Armada
@@ -662,6 +672,103 @@
                     </div>
                 </form>
             @endif
+        @endif
+    @elseif ($tabAktif === 'pengambilan')
+        <p class="mute" style="margin-top:0">
+            Masukkan pengambilan tabung per pangkalan untuk bulan sebelum sistem dipakai.
+            Data ini menjadi dasar indeks otomatis bila bulan tersebut belum memiliki realisasi sistem.
+        </p>
+
+        @if (session('csv_errors'))
+            <div class="box bad" role="alert">
+                <div>CSV belum disimpan. Baris berikut perlu diperbaiki:</div>
+                <ul style="margin:6px 0 0 18px">
+                    @foreach (session('csv_errors') as $pesanCsv)
+                        <li><small>{{ $pesanCsv }}</small></li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+        @error('pengambilan')<div class="box bad" role="alert">{{ $message }}</div>@enderror
+        @error('indeks')<div class="box bad" role="alert">{{ $message }}</div>@enderror
+        @error('csv')<div class="box bad" role="alert">{{ $message }}</div>@enderror
+
+        <form method="GET" action="{{ route('admin.pangkalan.index') }}" class="row" style="margin-bottom:12px">
+            <input type="hidden" name="tab" value="pengambilan">
+            <label class="f">Bulan pengambilan
+                <input type="month" name="bulan" value="{{ $bulanPengambilan }}"
+                    max="{{ now()->subMonthNoOverflow()->format('Y-m') }}">
+            </label>
+            <button type="submit" class="btn sec">Tampilkan</button>
+            <a class="btn sec"
+                href="{{ route('admin.pengambilan.template', ['bulan' => $bulanPengambilan]) }}">
+                Unduh templat CSV
+            </a>
+        </form>
+
+        <form method="POST" action="{{ route('admin.pengambilan.csv') }}" enctype="multipart/form-data"
+            class="card" style="margin-bottom:12px;background:#f6f8fb">
+            @csrf
+            <input type="hidden" name="_form" value="pengambilan">
+            <input type="hidden" name="bulan" value="{{ $bulanPengambilan }}">
+            <div class="row" style="margin-bottom:0">
+                <label class="f" style="flex:1;min-width:260px">Unggah CSV
+                    <input type="file" name="csv" accept=".csv,text/csv" required>
+                    <small class="mute" style="font-weight:400">Format: kode_pangkalan;bulan(YYYY-MM);jumlah_tabung. Maksimal 1 MB.</small>
+                </label>
+                <button type="submit" class="btn sec">Unggah CSV</button>
+            </div>
+        </form>
+
+        <form id="form-pengambilan" method="POST" action="{{ route('admin.pengambilan.simpan') }}">
+            @csrf
+            <input type="hidden" name="_form" value="pengambilan">
+            <input type="hidden" name="bulan" value="{{ $bulanPengambilan }}">
+
+            <div class="tw">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Kode</th>
+                        <th>Nama</th>
+                        <th>Area</th>
+                        <th class="r">Jumlah tabung</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @forelse ($pangkalanAktif as $item)
+                        <tr>
+                            <td><b>{{ $item->kode_pangkalan }}</b></td>
+                            <td>{{ $item->nama_pangkalan }}</td>
+                            <td>{{ $item->area }}</td>
+                            <td class="r">
+                                <input type="number" name="jumlah[{{ $item->id_pangkalan }}]"
+                                    min="0" step="1" style="max-width:140px;text-align:right"
+                                    value="{{ old('jumlah.'.$item->id_pangkalan, $pengambilanHistoris->get($item->id_pangkalan, 0)) }}">
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="mute">Belum ada pangkalan aktif.</td>
+                        </tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="row" style="margin-top:10px;margin-bottom:0">
+                <button type="submit" class="btn">Simpan Pengambilan</button>
+                <span class="mute">Bulan {{ $bulanPengambilan }} · nilai kosong dianggap 0.</span>
+            </div>
+        </form>
+
+        @if (session('pengambilan_tersimpan') || $pengambilanHistoris->isNotEmpty())
+            <form method="POST" action="{{ route('admin.pengambilan.hitung') }}" style="margin-top:12px">
+                @csrf
+                <input type="hidden" name="_form" value="pengambilan">
+                <button type="submit" class="btn">Hitung indeks bulan ini</button>
+                <span class="mute">Menghitung ulang indeks bulan berjalan setelah pengambilan historis disimpan.</span>
+            </form>
         @endif
     @endif
 

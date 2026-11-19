@@ -11,7 +11,7 @@
     </div>
     <div class="steps">
         <button type="button" data-href="{{ Route::has('kpi.index') ? route('kpi.index') : '#' }}" class="menu-side">
-            <b>KPI Dashboard</b><small>Rasio ambil, hari penuh, indeks, status batas.</small>
+            <b>Kinerja Pangkalan</b><small>Rasio ambil, hari penuh, indeks, status batas.</small>
         </button>
         <button type="button" data-href="{{ Route::has('prediksi.index') ? route('prediksi.index') : '#' }}" class="menu-side">
             <b>Prediksi Kebutuhan</b><small>SES dan MAPE sebagai referensi.</small>

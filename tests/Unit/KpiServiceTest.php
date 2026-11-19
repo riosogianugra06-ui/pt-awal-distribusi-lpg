@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Models\IndeksBulanan;
+use App\Models\Pangkalan;
 use App\Services\Kpi\KpiService;
 use Tests\Support\KpiTestCase;
 
@@ -39,22 +41,53 @@ class KpiServiceTest extends KpiTestCase
         $this->assertSame(475, $metrik['kuota']);
     }
 
-    public function test_indeks_saran_sama_dengan_hitungan_manual_enam_desimal(): void
+    public function test_indeks_bulan_ini_dan_bulan_lalu_diambil_dari_indeks_bulanan(): void
     {
         $pangkalanA = $this->pangkalanKpi('PKL-001');
         $pangkalanB = $this->pangkalanKpi('PKL-002');
 
-        $this->realisasiKpi($pangkalanA, '2026-10-02', 300, 300);
-        $this->realisasiKpi($pangkalanB, '2026-10-02', 700, 700);
+        $this->indeksKpi($pangkalanA, '2026-09', '0.200000');
+        $this->indeksKpi($pangkalanA, '2026-10', '0.210000');
+        $this->indeksKpi($pangkalanB, '2026-09', '0.700000');
+        $this->indeksKpi($pangkalanB, '2026-10', '0.680000');
 
         $service = $this->service();
-
-        $this->assertEqualsWithDelta(0.300000, (float) $service->indeksSaran($pangkalanA, '2026-10-31'), 1e-9);
-        $this->assertEqualsWithDelta(0.700000, (float) $service->indeksSaran($pangkalanB, '2026-10-31'), 1e-9);
-
         $metrikA = $service->metrikPangkalan($pangkalanA, '2026-10-31');
-        $this->assertEqualsWithDelta(0.300000, (float) $metrikA['indeks_saran'], 1e-9);
-        $this->assertSame('0.001000', (string) $pangkalanA->indeks);
+        $metrikB = $service->metrikPangkalan($pangkalanB, '2026-10-31');
+
+        $this->assertEqualsWithDelta(0.210000, $metrikA['indeks_bulan_ini'], 1e-9);
+        $this->assertEqualsWithDelta(0.200000, $metrikA['indeks_bulan_lalu'], 1e-9);
+        $this->assertSame('naik', $metrikA['arah_indeks']);
+        $this->assertEqualsWithDelta(5.0, $metrikA['selisih_indeks_persen'], 1e-9);
+
+        $this->assertSame('turun', $metrikB['arah_indeks']);
+        $this->assertEqualsWithDelta(2.857143, $metrikB['selisih_indeks_persen'], 1e-6);
+
+        // Indeks pangkalan lama tidak boleh menjadi fallback bila baris
+        // indeks bulanan ada tetapi nilainya NULL.
+        $pangkalanC = $this->pangkalanKpi('PKL-003');
+        $pangkalanC->indeks = '0.900000';
+        $pangkalanC->save();
+        $this->indeksKpi($pangkalanC, '2026-10', null);
+
+        $metrikC = $service->metrikPangkalan($pangkalanC, '2026-10-31');
+        $this->assertNull($metrikC['indeks_bulan_ini']);
+        $this->assertNull($metrikC['indeks_bulan_lalu']);
+        $this->assertNull($metrikC['arah_indeks']);
+    }
+
+    private function indeksKpi(Pangkalan $pangkalan, string $bulan, ?string $nilai): IndeksBulanan
+    {
+        return IndeksBulanan::create([
+            'id_pangkalan' => $pangkalan->id_pangkalan,
+            'bulan' => $bulan.'-01',
+            'indeks' => $nilai,
+            'pengambilan' => $nilai === null ? 0 : 100,
+            'total_pengambilan' => $nilai === null ? 0 : 100,
+            'periode_dari' => $bulan.'-01',
+            'periode_sampai' => $bulan.'-01',
+            'sumber_data' => 'historis',
+        ]);
     }
 
     public function test_status_normal_dan_lewat_karena_batas_harian(): void

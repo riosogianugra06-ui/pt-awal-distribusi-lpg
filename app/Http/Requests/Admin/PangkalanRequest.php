@@ -27,7 +27,6 @@ class PangkalanRequest extends FormRequest
             'area' => ['required', 'string', 'max:50'],
             'no_wa' => ['required', 'string', 'regex:/^62[0-9]{8,13}$/'],
             'kontrak_bulanan' => ['nullable', 'integer', 'min:0'],
-            'indeks' => ['nullable', 'numeric', 'between:0,1'],
             'frekuensi_kirim' => ['required', 'integer', 'between:1,7'],
             'pangkalan_besar' => ['nullable', 'boolean'],
             'status' => ['nullable', 'in:aktif,nonaktif'],
@@ -48,7 +47,6 @@ class PangkalanRequest extends FormRequest
             'area.required' => 'Area wajib diisi.',
             'no_wa.required' => 'Nomor WhatsApp wajib diisi.',
             'no_wa.regex' => 'Nomor WhatsApp harus dinormalisasi ke format 62xxxxxxxxxx (minimal 10 digit setelah 62, maksimal 13 digit).',
-            'indeks.between' => 'Indeks harus antara 0 dan 1.',
             'frekuensi_kirim.required' => 'Frekuensi kirim wajib diisi.',
             'frekuensi_kirim.between' => 'Frekuensi kirim harus antara 1 dan 7.',
         ];
@@ -56,14 +54,6 @@ class PangkalanRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Indeks boleh diketik dengan desimal Indonesia (mis. 0,004054).
-        // Normalisasi ke titik sebelum aturan numeric/between dijalankan.
-        $indeks = $this->input('indeks');
-        if (is_string($indeks)) {
-            $indeks = str_replace(',', '.', $indeks);
-            $this->merge(['indeks' => $indeks === '' ? null : $indeks]);
-        }
-
         $noWa = $this->input('no_wa');
         if (is_string($noWa)) {
             $noWa = preg_replace('/[\s\-()]/', '', $noWa);

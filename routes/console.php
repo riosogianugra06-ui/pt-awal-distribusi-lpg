@@ -12,3 +12,4 @@ Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=50')
     ->everyMinute()
     ->withoutOverlapping();
 Schedule::command('audit:anchor')->dailyAt('23:55');
+Schedule::command('indeks:hitung-bulanan')->monthlyOn(1, '00:10');

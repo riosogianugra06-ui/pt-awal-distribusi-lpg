@@ -4,13 +4,13 @@ namespace App\Services\Kpi;
 
 use App\Models\Pangkalan;
 use Carbon\CarbonInterface;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Perhitungan KPI dashboard (docs/03-aturan-bisnis.md bagian 7).
+ * Perhitungan penilaian kinerja pangkalan (docs/03-aturan-bisnis.md bagian 7).
  *
  * Sumber angka hanya realisasi berstatus `dikonfirmasi` atau `dikoreksi`.
  * Service ini tidak menyimpan apa pun dan tidak memberi skor/peringkat;
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 class KpiService
 {
     /**
-     * Semua data yang dibutuhkan halaman KPI.
+     * Semua data yang dibutuhkan halaman penilaian kinerja pangkalan.
      *
      * @return array{
      *     ringkasan: array<string, int>,
@@ -33,7 +33,9 @@ class KpiService
         CarbonInterface|string $sampai,
         ?string $area = null,
         ?string $cari = null,
-        int $perHalaman = 25
+        int $perHalaman = 25,
+        ?string $urutkan = null,
+        bool $lewatSaja = false
     ): array {
         $dari = $this->tanggal($dari);
         $sampai = $this->tanggal($sampai);
@@ -41,7 +43,7 @@ class KpiService
         return [
             'ringkasan' => $this->ringkasan($dari, $sampai, $area),
             'per_area' => $this->realisasiPerArea($dari, $sampai),
-            'pangkalan' => $this->barisPangkalan($sampai, $area, $cari, $perHalaman),
+            'pangkalan' => $this->barisPangkalan($sampai, $area, $cari, $perHalaman, $urutkan, $lewatSaja),
             'daftar_area' => $this->daftarArea(),
         ];
     }
@@ -141,19 +143,26 @@ class KpiService
     /**
      * Baris tabel per pangkalan. Jendela rasio/hari penuh dan indeks dihitung
      * relatif terhadap tanggal akhir yang dipilih.
+     *
+     * Metrik seluruh pangkalan yang cocok filter dihitung dari satu kali
+     * muatData(). Pengurutan/filter status dilakukan di PHP karena bergantung
+     * pada metrik, lalu hasilnya dipaginasi dengan LengthAwarePaginator.
      */
     public function barisPangkalan(
         CarbonInterface|string $sampai,
         ?string $area = null,
         ?string $cari = null,
-        int $perHalaman = 25
+        int $perHalaman = 25,
+        ?string $urutkan = null,
+        bool $lewatSaja = false
     ): LengthAwarePaginator {
         $sampai = $this->tanggal($sampai);
         $area = $this->nilaiKosong($area);
         $cari = $this->nilaiKosong($cari);
+        $perHalaman = max(1, $perHalaman);
         $data = $this->muatData($sampai);
 
-        return Pangkalan::query()
+        $baris = Pangkalan::query()
             ->when($area !== null, fn ($query) => $query->where('area', $area))
             ->when($cari !== null, function ($query) use ($cari) {
                 $query->where(function ($sub) use ($cari) {
@@ -162,9 +171,81 @@ class KpiService
                 });
             })
             ->orderBy('kode_pangkalan')
-            ->paginate(max(1, $perHalaman))
-            ->withQueryString()
-            ->through(fn (Pangkalan $pangkalan): array => $this->barisDariPangkalan($pangkalan, $data));
+            ->get()
+            ->map(fn (Pangkalan $pangkalan): array => $this->barisDariPangkalan($pangkalan, $data));
+
+        if ($lewatSaja) {
+            $baris = $baris
+                ->filter(fn (array $item): bool => $item['status'] === 'Lewat')
+                ->values();
+        }
+
+        $baris = $this->urutkanBaris($baris, $urutkan);
+        $halaman = max(1, (int) request()->input('page', 1));
+        $total = $baris->count();
+        $items = $baris->forPage($halaman, $perHalaman)->values();
+
+        return (new LengthAwarePaginator($items, $total, $perHalaman, $halaman, [
+            'path' => request()->url(),
+            'query' => request()->query(),
+        ]))->withQueryString();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $baris
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function urutkanBaris(Collection $baris, ?string $urutkan): Collection
+    {
+        $urutkan = $urutkan ?? 'kode';
+
+        if ($urutkan === 'rasio') {
+            return $baris
+                ->sort(function (array $a, array $b): int {
+                    $rasioA = $a['rasio_ambil'];
+                    $rasioB = $b['rasio_ambil'];
+
+                    if ($rasioA === null && $rasioB === null) {
+                        return strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']);
+                    }
+                    if ($rasioA === null) {
+                        return 1;
+                    }
+                    if ($rasioB === null) {
+                        return -1;
+                    }
+
+                    return ($rasioA <=> $rasioB)
+                        ?: strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']);
+                })
+                ->values();
+        }
+
+        if ($urutkan === 'selisih') {
+            return $baris
+                ->sort(function (array $a, array $b): int {
+                    $selisihA = $a['selisih_indeks'];
+                    $selisihB = $b['selisih_indeks'];
+
+                    if ($selisihA === null && $selisihB === null) {
+                        return strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']);
+                    }
+                    if ($selisihA === null) {
+                        return 1;
+                    }
+                    if ($selisihB === null) {
+                        return -1;
+                    }
+
+                    return ($selisihB <=> $selisihA)
+                        ?: strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']);
+                })
+                ->values();
+        }
+
+        return $baris
+            ->sort(fn (array $a, array $b): int => strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']))
+            ->values();
     }
 
     /**
@@ -182,21 +263,6 @@ class KpiService
     }
 
     /**
-     * Indeks saran satu pangkalan: porsi realisasinya terhadap seluruh
-     * realisasi pangkalan pada jendela indeks.
-     */
-    public function indeksSaran(Pangkalan|int $pangkalan, CarbonInterface|string $sampai): ?float
-    {
-        $pangkalan = $pangkalan instanceof Pangkalan
-            ? $pangkalan
-            : Pangkalan::query()->findOrFail($pangkalan);
-
-        $data = $this->muatData($this->tanggal($sampai));
-
-        return $this->hitungIndeksSaran((int) $pangkalan->id_pangkalan, $data);
-    }
-
-    /**
      * @return Collection<int, string>
      */
     public function daftarArea(): Collection
@@ -211,22 +277,19 @@ class KpiService
     }
 
     /**
-     * Memuat realisasi dan pengalihan untuk jendela terpanjang yang dipakai
-     * (30 hari dan 3 bulan). Dua query ini menjadi sumber semua agregat per
-     * pangkalan, sehingga tidak ada query di dalam loop pangkalan.
+     * Memuat realisasi, pengalihan, dan indeks bulanan untuk kebutuhan
+     * rasio/hari penuh/status batas serta perbandingan indeks bulan ini
+     * dengan bulan lalu. Query agregat dilakukan sekali, bukan per pangkalan.
      *
      * @return array<string, mixed>
      */
     private function muatData(Carbon $sampai): array
     {
         $hari = max(1, (int) config('kuota.hari_rasio_ambil'));
-        $bulan = max(1, (int) config('kuota.bulan_indeks'));
         $batasHarian = (int) config('kuota.batas_harian');
         $batasBulanan = (int) config('kuota.batas_bulanan');
 
         $mulai30 = $sampai->copy()->subDays($hari - 1)->startOfDay();
-        $mulaiIndeks = $sampai->copy()->subMonthsNoOverflow($bulan - 1)->startOfMonth();
-        $mulaiData = $mulai30->lessThan($mulaiIndeks) ? $mulai30->copy() : $mulaiIndeks->copy();
 
         $batasAwal30 = $mulai30->toDateString();
         $batasAkhir = $sampai->toDateString();
@@ -241,7 +304,7 @@ class KpiService
             ->join('kuota_harian as k', 'k.id_kuota', '=', 'j.id_kuota')
             ->join('pangkalan as p', 'p.id_pangkalan', '=', 'k.id_pangkalan')
             ->whereIn('r.status', ['dikonfirmasi', 'dikoreksi'])
-            ->whereDate('j.tanggal', '>=', $mulaiData->toDateString())
+            ->whereDate('j.tanggal', '>=', $mulai30->toDateString())
             ->whereDate('j.tanggal', '<=', $batasAkhir)
             ->select([
                 'r.tabung_terkirim as terkirim',
@@ -253,13 +316,29 @@ class KpiService
             ->get();
 
         $pengalihan = DB::table('pengalihan as t')
-            ->whereDate('t.tanggal', '>=', $mulaiData->toDateString())
+            ->whereDate('t.tanggal', '>=', $mulai30->toDateString())
             ->whereDate('t.tanggal', '<=', $batasAkhir)
             ->select('t.id_pangkalan_tujuan', 't.jumlah_dialihkan', 't.tanggal')
             ->get();
 
+        // Indeks bulan ini dan bulan lalu dimuat sekaligus untuk semua
+        // pangkalan. Baris yang tidak ada dibiarkan null.
+        $bulanIni = $sampai->copy()->startOfMonth();
+        $bulanLalu = $bulanIni->copy()->subMonthNoOverflow();
+        $indeksBulanan = [];
+        $barisIndeks = DB::table('indeks_bulanan')
+            ->where(function ($query) use ($bulanIni, $bulanLalu): void {
+                $query->whereDate('bulan', $bulanIni->toDateString())
+                    ->orWhereDate('bulan', $bulanLalu->toDateString());
+            })
+            ->get();
+        foreach ($barisIndeks as $baris) {
+            $id = (int) $baris->id_pangkalan;
+            $kunci = Carbon::parse($baris->bulan)->format('Y-m');
+            $indeksBulanan[$id][$kunci] = $baris->indeks === null ? null : (float) $baris->indeks;
+        }
+
         $per30 = [];
-        $perIndeks = [];
         $harian30 = [];
         $sisaHarian = [];
         $tanggalKirim = [];
@@ -271,7 +350,6 @@ class KpiService
             $terkirim = (int) $row->terkirim;
             $bulanKey = substr($tanggal, 0, 7);
 
-            $perIndeks[$id] = ($perIndeks[$id] ?? 0) + $terkirim;
             $bulanan[$id][$bulanKey] = ($bulanan[$id][$bulanKey] ?? 0) + $terkirim;
 
             if ($tanggal < $batasAwal30 || $tanggal > $batasAkhir) {
@@ -304,19 +382,19 @@ class KpiService
 
         return [
             'mulai30' => $mulai30,
-            'mulaiIndeks' => $mulaiIndeks,
             'batasAwal30' => $batasAwal30,
             'batasAkhir' => $batasAkhir,
             'batasHarian' => $batasHarian,
             'batasBulanan' => $batasBulanan,
             'bulanJendela' => $bulanJendela,
             'per30' => $per30,
-            'perIndeks' => $perIndeks,
             'harian30' => $harian30,
             'sisaHarian' => $sisaHarian,
             'tanggalKirim' => $tanggalKirim,
             'bulanan' => $bulanan,
-            'totalIndeks' => array_sum($perIndeks),
+            'bulanIni' => $bulanIni->format('Y-m'),
+            'bulanLalu' => $bulanLalu->format('Y-m'),
+            'indeksBulanan' => $indeksBulanan,
         ];
     }
 
@@ -359,6 +437,31 @@ class KpiService
             }
         }
 
+        $bulanIni = $data['bulanIni'];
+        $bulanLalu = $data['bulanLalu'];
+        $petaIndeks = $data['indeksBulanan'][$id] ?? [];
+
+        $indeksBulanIni = array_key_exists($bulanIni, $petaIndeks) ? $petaIndeks[$bulanIni] : null;
+        $indeksBulanLalu = array_key_exists($bulanLalu, $petaIndeks) ? $petaIndeks[$bulanLalu] : null;
+
+        $selisihIndeks = $indeksBulanIni !== null && $indeksBulanLalu !== null
+            ? abs($indeksBulanIni - $indeksBulanLalu)
+            : null;
+        $selisihPersen = $indeksBulanIni !== null && $indeksBulanLalu !== null && $indeksBulanLalu > 0
+            ? (abs($indeksBulanIni - $indeksBulanLalu) / $indeksBulanLalu) * 100
+            : null;
+
+        $ambang = (float) config('kuota.ambang_saran_indeks_persen', 2);
+        $arahIndeks = null;
+        if ($indeksBulanIni !== null && $indeksBulanLalu !== null) {
+            if ($indeksBulanIni === $indeksBulanLalu
+                || ($selisihPersen !== null && $selisihPersen < $ambang)) {
+                $arahIndeks = 'sama';
+            } else {
+                $arahIndeks = $indeksBulanIni > $indeksBulanLalu ? 'naik' : 'turun';
+            }
+        }
+
         return [
             'id_pangkalan' => $id,
             'kode_pangkalan' => $pangkalan->kode_pangkalan,
@@ -372,24 +475,14 @@ class KpiService
             'hari_penuh' => $hariPenuh,
             'hari_kirim' => $hariKirim,
             'teks_hari_penuh' => $hariPenuh.' dari '.$hariKirim.' hari kirim',
-            'indeks' => $pangkalan->indeks === null ? null : (float) $pangkalan->indeks,
-            'indeks_saran' => $this->hitungIndeksSaran($id, $data),
+            'indeks_bulan_ini' => $indeksBulanIni,
+            'indeks_bulan_lalu' => $indeksBulanLalu,
+            'selisih_indeks' => $selisihIndeks,
+            'selisih_indeks_persen' => $selisihPersen,
+            'arah_indeks' => $arahIndeks,
             'status' => $status,
             'status_batas' => $status,
         ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function hitungIndeksSaran(int $idPangkalan, array $data): ?float
-    {
-        $total = (float) ($data['totalIndeks'] ?? 0);
-        if ($total <= 0) {
-            return null;
-        }
-
-        return round(((int) ($data['perIndeks'][$idPangkalan] ?? 0)) / $total, 6);
     }
 
     private function tanggal(CarbonInterface|string $tanggal): Carbon

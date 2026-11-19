@@ -17,7 +17,8 @@ return [
     'kelipatan_usulan'  => 5,     // usulan awal dibulatkan ke bawah ke kelipatan ini
     'min_periode_ses'   => 3,
     'hari_rasio_ambil'  => 30,    // jendela KPI rasio ambil & hari penuh
-    'bulan_indeks'      => 3,     // jendela indeks saran
+    'bulan_indeks'      => 3,     // jendela indeks bulanan otomatis
+    'ambang_saran_indeks_persen' => 2, // ambang tampilan ≈ pada KPI
     'maks_sa_harian'    => 20000, // batas atas jumlah tabung per tanggal pada satu SA
 ];
 ```
@@ -32,6 +33,23 @@ return [
 - **Pangkalan dicentang** = dipilih admin sebagai penerima gas pada tanggal itu. Hanya pangkalan dicentang yang disimpan
   ke `kuota_harian`. Pangkalan tidak dicentang dianggap kuota 0 (tidak dibuat barisnya).
 
+### 2a. Indeks pangkalan otomatis
+
+- Indeks bulan **M** = pengambilan pangkalan pada tiga bulan kalender penuh sebelum M ÷ total pengambilan semua
+  pangkalan aktif pada periode yang sama, dibulatkan 6 desimal. Contoh: indeks November 2026 memakai pengambilan
+  Agustus, September, dan Oktober 2026.
+- Pengambilan berasal dari realisasi berstatus `dikonfirmasi`/`dikoreksi` ditambah pengalihan masuk. Bila suatu bulan
+  **belum memiliki realisasi sistem sama sekali**, bulan itu memakai `pengambilan_historis` yang diisi admin.
+  Pemilihan sumber dilakukan per bulan, bukan per pangkalan. Campuran bulan sistem dan historis dicatat `campuran`.
+- Pangkalan yang tidak punya pengambilan pada periode tersebut mendapat indeks **NULL** (bukan 0 dan bukan memakai
+  indeks lama). Total pengambilan 0 berarti tidak ada data yang diubah.
+- Hasil disimpan per pangkalan per bulan di `indeks_bulanan`; `pangkalan.indeks` mengikuti baris bulan terbaru.
+- Perhitungan berjalan otomatis tanggal 1 pukul 00.10 melalui `php artisan indeks:hitung-bulanan`. Bila perlu dihitung
+  ulang, gunakan `--bulan=YYYY-MM --ulang`. Setiap perubahan indeks dicatat di audit log dengan alasan
+  `Indeks otomatis <Bulan YYYY> dari <periode>`.
+- RBR memakai indeks bulan tanggal SA. Bila belum ada baris `indeks_bulanan` untuk bulan itu, indeks lama di
+  `pangkalan.indeks` dipakai sebagai fallback kompatibilitas data.
+
 ## 3. Aturan RBR R1–R9
 
 Urutan pemeriksaan untuk pembagian kuota: **R1 → R2 → R3 → R4 → R5 → R6**. R7–R9 untuk realisasi dan pengalihan.
@@ -39,7 +57,7 @@ Urutan pemeriksaan untuk pembagian kuota: **R1 → R2 → R3 → R4 → R5 → R
 | Kode | Aturan |
 |---|---|
 | R1 | IF tanggal tidak ada di SA (mis. Minggu), pangkalan tidak dicentang, atau D = 0 (hari libur) THEN kuota = 0. Tanggal merah fakultatif mengikuti angka SA, kuota **tidak digeser**. |
-| R2 | IF pangkalan dicentang THEN jatah mingguan = ROUND(indeks × W); usulan awal = ⌊ jatah ÷ frekuensi ÷ 5 ⌋ × 5. Admin boleh mengubah usulan awal dengan **alasan** (tercatat). Indeks kosong → usulan kosong, admin wajib isi manual (dengan alasan). |
+| R2 | IF pangkalan dicentang THEN jatah mingguan = ROUND(indeks bulan SA × W); usulan awal = ⌊ jatah ÷ frekuensi ÷ 5 ⌋ × 5. Admin boleh mengubah usulan awal dengan **alasan** (tercatat). Indeks kosong → usulan kosong, admin wajib isi manual (dengan alasan). |
 | R3 | IF pangkalan ditandai **besar** THEN usulan **tidak dipotong** R4/R5. Bila usulan > 125 atau M + usulan > 2.900, status = `melampaui_standar` dan dicatat di audit log. |
 | R4 | IF reguler AND usulan > 125 THEN kuota = 125 (status `dipotong_harian`). |
 | R5 | IF reguler AND M + kuota > 2.900 THEN kuota = max(0, 2.900 − M) (status `dipotong_bulanan`). |
@@ -59,12 +77,13 @@ function hitungKuota(tanggal, daftarPangkalanDicentang, usulanManual[]):
         error "Pilih minimal satu pangkalan"
     W = sum(sa_harian.jumlah_tabung where id_sa = saHarian.id_sa)
     for p in daftarPangkalanDicentang:
+        indeks = indeksBulanan(p, tanggal) ?? p.indeks   # baris bulan SA, fallback data lama
         if usulanManual[p] ada:                                    # R2 (diubah admin, wajib alasan)
             usulan = usulanManual[p]
-        else if p.indeks == null:
+        else if indeks == null:
             usulan = null   -> tampilkan kosong, admin harus isi
         else:
-            jatah  = roundHalfUp(p.indeks * W)                     # R2
+            jatah  = roundHalfUp(indeks * W)                       # R2
             usulan = intdiv(jatah, p.frekuensi_kirim * 5) * 5
         M = totalBulanBerjalan(p, tanggal)
         if p.pangkalan_besar:                                      # R3
@@ -163,14 +182,17 @@ Semua dihitung dari realisasi berstatus `dikonfirmasi`. Filter: rentang tanggal 
 | Realisasi per area | Σ tabung_terkirim dikelompokkan `pangkalan.area` |
 | **Rasio ambil** (30 hari) | Σ tabung_terkirim ÷ Σ kuota_tabung per pangkalan, dalam % (1 desimal) |
 | **Hari penuh** (30 hari) | jumlah hari kirim dengan sisa_kuota = 0, ditampilkan "x dari y hari kirim" |
-| **Indeks saran** (3 bulan) | Σ terkirim pangkalan ÷ Σ terkirim semua pangkalan, 6 desimal |
+| **Indeks bulan ini** | `indeks_bulanan.indeks` pangkalan pada bulan tanggal akhir, 6 desimal; NULL ditampilkan &mdash; |
+| **Bulan lalu** | `indeks_bulanan.indeks` bulan sebelumnya. ▲/▼/≈ membandingkan bulan ini dengan bulan lalu; ≈ bila selisih relatif < `config('kuota.ambang_saran_indeks_persen')` |
 | **Status batas** | "Lewat" bila pada jendela 30 hari ada hari dengan (terkirim + pengalihan masuk) > 125 atau bulan dengan total > 2.900; selain itu "Normal" |
 
 Contoh: kuota 4 hari kirim [125, 125, 100, 125], terkirim [125, 120, 100, 125] → rasio ambil = 470 ÷ 475 = **98,9%**,
 hari penuh = **3 dari 4**.
 
-Indeks saran ditampilkan berdampingan dengan indeks di data master. Tombol "Pakai indeks saran" membuka form ubah
-pangkalan yang sudah terisi (admin tetap menyimpan sendiri dengan alasan). **Tidak ada skor atau peringkat otomatis.**
+Indeks bulan ini berasal dari perhitungan otomatis tanggal 1 (lihat bagian 2a), bukan dari input data master.
+Halaman KPI menampilkannya bersama indeks bulan lalu dan tanda ▲/▼/≈. Perubahan indeks dicatat sistem, sedangkan
+admin tetap dapat menyesuaikan **usulan kuota** di halaman Pembagian Kuota dengan alasan. **Tidak ada skor atau
+peringkat otomatis.**
 
 ## 8. Prediksi kebutuhan (SES) dan MAPE
 

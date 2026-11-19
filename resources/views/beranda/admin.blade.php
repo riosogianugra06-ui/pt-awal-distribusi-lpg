@@ -18,7 +18,7 @@
             <b>Realisasi &amp; Pengalihan</b><small>Catat realisasi dan alihkan sisa kuota dengan pemeriksaan batas.</small>
         </button>
         <button type="button" data-href="{{ Route::has('kpi.index') ? route('kpi.index') : '#' }}" class="menu-side">
-            <b>KPI &amp; Prediksi</b><small>Pantau kinerja dan indeks pangkalan.</small>
+            <b>Kinerja &amp; Prediksi</b><small>Pantau kinerja dan indeks pangkalan.</small>
         </button>
     </div>
     @if(($jumlahPangkalan ?? 0) > 0)

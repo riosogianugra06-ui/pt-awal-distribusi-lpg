@@ -39,6 +39,12 @@ Route::middleware('auth')->group(function () {
         Route::put('/pangkalan/{pangkalan}', [DataMasterController::class, 'updatePangkalan'])->name('pangkalan.update');
         Route::delete('/pangkalan/{pangkalan}', [DataMasterController::class, 'destroyPangkalan'])->name('pangkalan.destroy');
 
+        // Pengambilan historis dan hitung indeks (Prompt 4.6).
+        Route::post('/pengambilan', [DataMasterController::class, 'storePengambilan'])->name('pengambilan.simpan');
+        Route::post('/pengambilan/csv', [DataMasterController::class, 'unggahPengambilanCsv'])->name('pengambilan.csv');
+        Route::get('/pengambilan/template', [DataMasterController::class, 'templatePengambilan'])->name('pengambilan.template');
+        Route::post('/pengambilan/hitung', [DataMasterController::class, 'hitungIndeks'])->name('pengambilan.hitung');
+
         Route::post('/supir', [DataMasterController::class, 'storeSupir'])->name('supir.store');
         Route::put('/supir/{supir}', [DataMasterController::class, 'updateSupir'])->name('supir.update');
         Route::delete('/supir/{supir}', [DataMasterController::class, 'destroySupir'])->name('supir.destroy');

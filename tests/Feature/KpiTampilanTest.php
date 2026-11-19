@@ -2,13 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Models\IndeksBulanan;
+use App\Models\Pangkalan;
+use Illuminate\Support\Carbon;
 use Tests\Support\KpiTestCase;
 
 /**
- * Tampilan dan akses KPI Dashboard (US-10, docs/07 bagian 09).
+ * Tampilan dan akses Penilaian Kinerja Pangkalan (US-10, docs/07 bagian 09).
  */
 class KpiTampilanTest extends KpiTestCase
 {
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
     public function test_admin_dan_pemilik_dapat_membuka_halaman_supir_403_tamu_dialihkan(): void
     {
         $pangkalan = $this->pangkalanKpi('PKL-001');
@@ -21,35 +31,155 @@ class KpiTampilanTest extends KpiTestCase
         $this->actingAs($this->admin)
             ->get(route('kpi.index', $parameter))
             ->assertOk()
-            ->assertSee('KPI Dashboard')
-            ->assertSee('PKL-001');
+            ->assertSee('Penilaian Kinerja Pangkalan')
+            ->assertSee('Pemantauan distribusi dan pengambilan kuota setiap pangkalan.')
+            ->assertSee('Hanya data, tanpa skor atau peringkat otomatis.')
+            ->assertSee('PKL-001')
+            ->assertDontSee('KPI Dashboard');
 
         $this->actingAs($this->pemilik)
             ->get(route('kpi.index', $parameter))
             ->assertOk()
-            ->assertSee('KPI Dashboard');
+            ->assertSee('Penilaian Kinerja Pangkalan')
+            ->assertDontSee('KPI Dashboard');
 
         $this->actingAs($this->supir)
             ->get(route('kpi.index', $parameter))
             ->assertForbidden();
     }
 
-    public function test_tombol_pakai_indeks_saran_hanya_tampil_untuk_admin(): void
+    public function test_nama_menu_dan_kartu_beranda_sudah_diganti(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('Kinerja Pangkalan')
+            ->assertSee('Kinerja & Prediksi')
+            ->assertDontSee('KPI Dashboard')
+            ->assertDontSee('KPI & Prediksi');
+
+        $this->actingAs($this->pemilik)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('Kinerja Pangkalan')
+            ->assertDontSee('KPI Dashboard');
+    }
+
+    public function test_default_tanggal_awal_bulan_dan_periode_indonesia(): void
+    {
+        Carbon::setTestNow('2026-11-19 10:30:00');
+
+        $this->actingAs($this->admin)
+            ->get(route('kpi.index'))
+            ->assertOk()
+            ->assertSee('value="2026-11-01"', false)
+            ->assertSee('value="2026-11-19"', false)
+            ->assertSee('Periode: 1–19 November 2026');
+    }
+
+    public function test_kartu_rasio_ambil_keseluruhan_benar(): void
     {
         $pangkalan = $this->pangkalanKpi('PKL-001');
-        $this->realisasiKpi($pangkalan, '2026-10-02', 100, 100);
+        $this->realisasiKpi($pangkalan, '2026-10-02', 100, 80);
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('kpi.index', [
+                'dari' => '2026-10-01',
+                'sampai' => '2026-10-31',
+            ]));
+
+        $response->assertOk()
+            ->assertSee('Rasio ambil keseluruhan');
+
+        $this->assertMatchesRegularExpression(
+            '/Rasio ambil keseluruhan<\/span>\s*<b>\s*80,0%\s*<\/b>/s',
+            $response->getContent()
+        );
+    }
+
+    public function test_kolom_indeks_bulan_ini_dan_bulan_lalu_menampilkan_arah_tanpa_tombol_saran(): void
+    {
+        $naik = $this->pangkalanKpi('PKL-001');
+        $turun = $this->pangkalanKpi('PKL-002');
+        $sama = $this->pangkalanKpi('PKL-003');
+        $tanpaData = $this->pangkalanKpi('PKL-004');
+
+        $this->indeksKpi($naik, '2026-09', '0.200000');
+        $this->indeksKpi($naik, '2026-10', '0.210000');
+        $this->indeksKpi($turun, '2026-09', '0.520000');
+        $this->indeksKpi($turun, '2026-10', '0.500000');
+        $this->indeksKpi($sama, '2026-09', '0.500000');
+        $this->indeksKpi($sama, '2026-10', '0.505000');
+        $tanpaData->indeks = '0.900000';
+        $tanpaData->save();
 
         $parameter = ['dari' => '2026-10-01', 'sampai' => '2026-10-31'];
 
-        $this->actingAs($this->admin)
-            ->get(route('kpi.index', $parameter))
-            ->assertOk()
-            ->assertSee('Pakai indeks saran');
+        $response = $this->actingAs($this->admin)
+            ->get(route('kpi.index', $parameter));
+
+        $response->assertOk()
+            ->assertSee('Indeks bulan ini')
+            ->assertSee('Bulan lalu')
+            ->assertSee('▲ 5,0%')
+            ->assertSee('▼ 3,8%')
+            ->assertSee('≈ sama')
+            ->assertDontSee('Pakai saran')
+            ->assertDontSee('>Aksi</th>', false)
+            ->assertDontSee('Indeks saran');
+
+        // Indeks pangkalan lama tidak ditampilkan bila belum ada indeks bulanan.
+        $response->assertDontSee('0,900000');
 
         $this->actingAs($this->pemilik)
             ->get(route('kpi.index', $parameter))
             ->assertOk()
-            ->assertDontSee('Pakai indeks saran');
+            ->assertSee('Indeks bulan ini')
+            ->assertDontSee('Pakai saran')
+            ->assertDontSee('>Aksi</th>', false);
+    }
+
+    public function test_indeks_bulanan_null_tidak_jatuh_ke_indeks_pangkalan(): void
+    {
+        $pangkalan = $this->pangkalanKpi('PKL-001');
+        $pangkalan->indeks = '0.900000';
+        $pangkalan->save();
+
+        IndeksBulanan::create([
+            'id_pangkalan' => $pangkalan->id_pangkalan,
+            'bulan' => '2026-10-01',
+            'indeks' => null,
+            'pengambilan' => 0,
+            'total_pengambilan' => 0,
+            'periode_dari' => '2026-07-01',
+            'periode_sampai' => '2026-09-30',
+            'sumber_data' => 'historis',
+        ]);
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('kpi.index', [
+                'dari' => '2026-10-01',
+                'sampai' => '2026-10-31',
+            ]));
+
+        $response->assertOk()
+            ->assertSee('Indeks bulan ini')
+            ->assertDontSee('0,900000')
+            ->assertDontSee('0,000000');
+    }
+
+    private function indeksKpi(Pangkalan $pangkalan, string $bulan, ?string $nilai): IndeksBulanan
+    {
+        return IndeksBulanan::create([
+            'id_pangkalan' => $pangkalan->id_pangkalan,
+            'bulan' => $bulan.'-01',
+            'indeks' => $nilai,
+            'pengambilan' => $nilai === null ? 0 : 100,
+            'total_pengambilan' => $nilai === null ? 0 : 100,
+            'periode_dari' => $bulan.'-01',
+            'periode_sampai' => $bulan.'-01',
+            'sumber_data' => 'historis',
+        ]);
     }
 
     public function test_filter_pencarian_dan_paginasi_pangkalan(): void
@@ -64,7 +194,7 @@ class KpiTampilanTest extends KpiTestCase
             ->get(route('kpi.index', $parameter))
             ->assertOk()
             ->assertSee('Halaman 1 dari 2')
-            ->assertSee('PKL-001')
+            ->assertSeeInOrder(['PKL-001', 'PKL-002', 'PKL-003'], false)
             ->assertDontSee('PKL-030');
 
         $this->actingAs($this->admin)
@@ -72,6 +202,50 @@ class KpiTampilanTest extends KpiTestCase
             ->assertOk()
             ->assertSee('PKL-030')
             ->assertDontSee('PKL-001');
+    }
+
+    public function test_urutan_rasio_terendah_dan_filter_lewat_bertahan_di_paginasi(): void
+    {
+        for ($nomor = 1; $nomor <= 30; $nomor++) {
+            $pangkalan = $this->pangkalanKpi('PKL-'.str_pad((string) $nomor, 3, '0', STR_PAD_LEFT));
+
+            if ($nomor <= 3) {
+                // Tiga pangkalan normal agar filter "Lewat batas saja" teruji.
+                $this->realisasiKpi($pangkalan, '2026-10-02', 200, 100 + $nomor);
+            } else {
+                // 27 pangkalan lewat batas harian, rasionya makin rendah untuk
+                // nomor yang lebih besar.
+                $this->realisasiKpi($pangkalan, '2026-10-02', 300, 126 + (30 - $nomor));
+            }
+        }
+
+        $parameter = [
+            'dari' => '2026-10-01',
+            'sampai' => '2026-10-31',
+            'q' => 'PKL',
+            'urut' => 'rasio',
+            'batas' => 'lewat',
+        ];
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('kpi.index', $parameter));
+
+        $response->assertOk()
+            ->assertSee('Halaman 1 dari 2')
+            ->assertSeeInOrder(['PKL-030', 'PKL-029', 'PKL-028'], false)
+            ->assertDontSee('PKL-001')
+            ->assertDontSee('PKL-004')
+            ->assertSee('name="urut" value="rasio"', false)
+            ->assertSee('name="batas" value="lewat"', false)
+            ->assertSee('urut=rasio', false)
+            ->assertSee('batas=lewat', false);
+
+        $this->actingAs($this->admin)
+            ->get(route('kpi.index', array_merge($parameter, ['page' => 2])))
+            ->assertOk()
+            ->assertSee('Halaman 2 dari 2')
+            ->assertSeeInOrder(['PKL-005', 'PKL-004'], false)
+            ->assertDontSee('PKL-030');
     }
 
     public function test_halaman_dengan_data_dummy_tampil_kurang_dari_tiga_detik(): void
@@ -102,11 +276,13 @@ class KpiTampilanTest extends KpiTestCase
         $durasi = microtime(true) - $mulai;
 
         $response->assertOk()
-            ->assertSee('Tingkat pengambilan per pangkalan')
+            ->assertSee('Kinerja per pangkalan')
             ->assertSee('Realisasi per area')
-            ->assertSee('<svg', false);
+            ->assertSee('30 hari terakhir s.d. 31 Oktober 2026')
+            ->assertSee('indeks otomatis (3 bulan sebelumnya)')
+            ->assertSee('kpi-bar-fill', false);
 
-        $this->assertLessThan(3.0, $durasi, 'Halaman KPI harus tampil kurang dari 3 detik.');
+        $this->assertLessThan(3.0, $durasi, 'Halaman kinerja pangkalan harus tampil kurang dari 3 detik.');
     }
 
     public function test_rentang_tanggal_tidak_valid_ditolak(): void

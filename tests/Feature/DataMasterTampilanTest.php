@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Armada;
+use App\Models\IndeksBulanan;
 use App\Models\Pangkalan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,6 +71,7 @@ class DataMasterTampilanTest extends TestCase
             'pangkalan' => 'Data Master',
             'supir' => 'Tambah Supir',
             'armada' => 'Tambah Armada',
+            'pengambilan' => 'Pengambilan Awal',
         ] as $tab => $teks) {
             $this->actingAs($this->admin)
                 ->get(route('admin.pangkalan.index', ['tab' => $tab]))
@@ -78,7 +80,7 @@ class DataMasterTampilanTest extends TestCase
         }
 
         foreach ([$this->pemilik, $this->supir] as $pengguna) {
-            foreach (['pangkalan', 'supir', 'armada'] as $tab) {
+            foreach (['pangkalan', 'supir', 'armada', 'pengambilan'] as $tab) {
                 $this->actingAs($pengguna)
                     ->get(route('admin.pangkalan.index', ['tab' => $tab]))
                     ->assertForbidden();
@@ -262,7 +264,7 @@ class DataMasterTampilanTest extends TestCase
             ->assertDontSee('id="form-pangkalan"', false);
     }
 
-    public function test_query_ubah_dengan_indeks_membuka_form_terisi(): void
+    public function test_form_pangkalan_tanpa_input_indeks_dan_menampilkan_indeks_otomatis(): void
     {
         $pangkalan = $this->buatPangkalan('PKL-005', ['indeks' => '0.001000']);
 
@@ -275,11 +277,35 @@ class DataMasterTampilanTest extends TestCase
             ->assertOk()
             ->assertSee('id="form-pangkalan"', false)
             ->assertSee('Ubah Pangkalan')
-            ->assertSee('value="0,004054"', false)
-            ->assertSee('name="alasan"', false);
+            ->assertSee('Belum ada data pengambilan.')
+            ->assertDontSee('name="indeks"', false)
+            ->assertDontSee('id="p-indeks"', false)
+            ->assertDontSee('value="0,004054"', false);
+
+        IndeksBulanan::create([
+            'id_pangkalan' => $pangkalan->id_pangkalan,
+            'bulan' => '2026-10-01',
+            'indeks' => '0.004054',
+            'pengambilan' => 4,
+            'total_pengambilan' => 1000,
+            'periode_dari' => '2026-07-01',
+            'periode_sampai' => '2026-09-30',
+            'sumber_data' => 'historis',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.pangkalan.index', [
+                'tab' => 'pangkalan',
+                'ubah' => $pangkalan->id_pangkalan,
+            ]))
+            ->assertOk()
+            ->assertSee('Indeks Oktober 2026:')
+            ->assertSee('0,004054')
+            ->assertSee('otomatis dari Jul–Sep 2026')
+            ->assertDontSee('name="indeks"', false);
     }
 
-    public function test_indeks_berformat_koma_tersimpan_sebagai_desimal_titik(): void
+    public function test_indeks_dari_form_diabaikan_dan_tidak_mewajibkan_alasan(): void
     {
         $response = $this->actingAs($this->admin)->post(route('admin.pangkalan.store'), [
             '_form' => 'pangkalan',
@@ -296,8 +322,22 @@ class DataMasterTampilanTest extends TestCase
         $response->assertSessionHasNoErrors();
 
         $pangkalan = Pangkalan::query()->where('kode_pangkalan', 'PKL-778')->firstOrFail();
-        $this->assertSame('0.004054', (string) $pangkalan->indeks);
-        $this->assertEqualsWithDelta(0.004054, (float) $pangkalan->indeks, 0.0000001);
+        $this->assertNull($pangkalan->indeks);
+
+        // Mengubah hanya indeks tidak lagi memerlukan alasan karena indeks
+        // tidak bisa diubah dari form data master.
+        $this->actingAs($this->admin)
+            ->put(route('admin.pangkalan.update', $pangkalan), [
+                'kode_pangkalan' => 'PKL-778',
+                'nama_pangkalan' => $pangkalan->nama_pangkalan,
+                'area' => $pangkalan->area,
+                'no_wa' => '6281234567890',
+                'frekuensi_kirim' => 3,
+                'indeks' => '0,500000',
+                'pangkalan_besar' => '0',
+                'status' => 'aktif',
+            ])
+            ->assertSessionHasNoErrors();
     }
 
     public function test_form_hapus_memakai_atribut_data_konfirmasi(): void

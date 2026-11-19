@@ -54,4 +54,16 @@ class Pangkalan extends Model
     {
         return $this->hasMany(Pengalihan::class, 'id_pangkalan_tujuan', 'id_pangkalan');
     }
+
+    /** Data pengambilan historis sebelum sistem dipakai. */
+    public function pengambilanHistoris(): HasMany
+    {
+        return $this->hasMany(PengambilanHistoris::class, 'id_pangkalan', 'id_pangkalan');
+    }
+
+    /** Riwayat indeks otomatis per bulan. */
+    public function indeksBulanan(): HasMany
+    {
+        return $this->hasMany(IndeksBulanan::class, 'id_pangkalan', 'id_pangkalan');
+    }
 }

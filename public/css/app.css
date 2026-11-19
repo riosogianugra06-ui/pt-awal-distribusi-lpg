@@ -103,6 +103,21 @@ tr.baris-kosong .usulan-input{border-color:var(--warnline);background:#fff}
 .tabs button,.tabs a{border:1px solid var(--line);background:#eef2f7;border-radius:6px;padding:6px 16px;cursor:pointer;color:var(--mute);text-decoration:none}
 .tabs button.on,.tabs a.on{background:#fff;border-color:var(--navy);color:var(--navy);font-weight:700}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* Penilaian Kinerja Pangkalan */
+.kpi-ringkas .stat small{display:block;margin-top:2px;font-size:12px;line-height:1.3}
+.kpi-area-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi-area-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--soft)}
+.kpi-area-item b{display:block;color:var(--navy);font-size:13.5px;margin-bottom:8px}
+.kpi-area-item small{display:block;color:var(--mute);font-size:12.5px;margin-top:6px}
+.kpi-bar-track{display:block;height:10px;background:#dbe5f0;border-radius:99px;overflow:hidden}
+.kpi-bar-fill{display:block;height:100%;background:var(--navy2);border-radius:99px}
+.kpi-rasio{display:flex;align-items:center;gap:8px;min-width:118px}
+.kpi-rasio .kpi-bar-track{width:64px;flex:none;height:7px}
+.kpi-rasio-nilai{font-variant-numeric:tabular-nums;font-size:13px}
+.kpi-saran{font-variant-numeric:tabular-nums}
+.kpi-saran small{display:block;font-size:12px;font-weight:600}
+.kpi-pangkalan{white-space:normal;min-width:190px}
+.kpi-pangkalan small{display:block;color:var(--mute);font-size:12.5px}
 .hash{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
 .steps button{counter-increment:s;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px;cursor:pointer;min-height:84px}

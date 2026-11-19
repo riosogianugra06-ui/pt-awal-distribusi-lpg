@@ -15,7 +15,10 @@ use InvalidArgumentException;
  */
 class KuotaRuleEngine
 {
-    public function __construct(private BatasPangkalanService $batas) {}
+    public function __construct(
+        private BatasPangkalanService $batas,
+        private IndeksBulananService $indeksBulanan,
+    ) {}
 
     /**
      * Hitung kuota akhir untuk satu tanggal SA.
@@ -59,6 +62,10 @@ class KuotaRuleEngine
             ->orderBy('kode_pangkalan')
             ->get();
 
+        // R2 memakai indeks bulan tanggal SA, dimuat sekaligus untuk semua
+        // pangkalan agar tidak ada query indeks di dalam loop.
+        $petaIndeks = $this->indeksBulanan->petaIndeks($daftar, $saHarian->tanggal);
+
         $baris = [];
         $adaUsulanKosong = false;
 
@@ -66,10 +73,7 @@ class KuotaRuleEngine
             $id = (int) $pangkalan->id_pangkalan;
 
             // Jatah mingguan hanya bisa dihitung bila indeks terisi.
-            $jatah = $this->jatahMingguan(
-                $pangkalan->indeks === null ? null : (string) $pangkalan->indeks,
-                $mingguan
-            );
+            $jatah = $this->jatahMingguan($petaIndeks[$id] ?? null, $mingguan);
 
             $usulan = $this->tentukanUsulan($pangkalan, $jatah, $manual);
 

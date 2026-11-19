@@ -29,7 +29,7 @@ class DataMasterService
 
             $perluAlasan = ! $isNew && $this->perluAlasanPangkalan($lama, $pangkalan);
             if ($perluAlasan && empty($data['alasan'])) {
-                throw new \InvalidArgumentException('Alasan wajib diisi untuk perubahan indeks, frekuensi kirim, atau penanda pangkalan besar.');
+                throw new \InvalidArgumentException('Alasan wajib diisi untuk perubahan frekuensi kirim atau penanda pangkalan besar.');
             }
 
             $pangkalan->save();
@@ -63,12 +63,6 @@ class DataMasterService
         if (array_key_exists('kontrak_bulanan', $data)) {
             $pangkalan->kontrak_bulanan = $data['kontrak_bulanan'] === null ? null : (int) $data['kontrak_bulanan'];
         }
-        if (array_key_exists('indeks', $data) && $data['indeks'] !== null && $data['indeks'] !== '') {
-            // simpan sebagai string decimal untuk normalisasi konsisten
-            $pangkalan->indeks = number_format((float) $data['indeks'], 6, '.', '');
-        } elseif (array_key_exists('indeks', $data)) {
-            $pangkalan->indeks = null;
-        }
         $pangkalan->frekuensi_kirim = (int) $data['frekuensi_kirim'];
         if (array_key_exists('pangkalan_besar', $data)) {
             $pangkalan->pangkalan_besar = (bool) $data['pangkalan_besar'];
@@ -86,16 +80,9 @@ class DataMasterService
         if ($lama === null) {
             return false;
         }
-        $lamaIdx = $lama['indeks'] ?? null;
-        $baruIdx = $baru->indeks;
-        if ((string) $lamaIdx !== (string) $baruIdx) {
-            return true;
-        }
         if ((int) ($lama['frekuensi_kirim'] ?? 0) !== (int) $baru->frekuensi_kirim) {
             return true;
         }
-        $lamaPb = ! empty($lama['pangkalan_besar']) && $lama['pangkalan_besar'] != 0 && $lama['pangkalan_besar'] !== false && $lama['pangkalan_besar'] !== '0' ? true : false;
-        // handle different representations
         $lamaPbBool = filter_var($lama['pangkalan_besar'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if ($lamaPbBool !== (bool) $baru->pangkalan_besar) {
             return true;
