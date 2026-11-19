@@ -129,6 +129,7 @@ Route::middleware('auth')->group(function () {
     // Pemilik
     Route::middleware('role:pemilik')->prefix('pemilik')->name('pemilik.')->group(function () {
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit.index');
+        Route::post('/audit-log/verifikasi', [AuditLogController::class, 'verifikasi'])->name('audit.verifikasi');
         Route::get('/pengguna', [PenggunaController::class, 'index'])->name('pengguna.index');
         Route::get('/pengguna/tambah', [PenggunaController::class, 'create'])->name('pengguna.create');
         Route::post('/pengguna', [PenggunaController::class, 'store'])->name('pengguna.store');
