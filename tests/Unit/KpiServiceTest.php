@@ -39,9 +39,10 @@ class KpiServiceTest extends KpiTestCase
         $this->assertSame('3 dari 4 hari kirim', $metrik['teks_hari_penuh']);
         $this->assertSame(470, $metrik['realisasi']);
         $this->assertSame(475, $metrik['kuota']);
+        $this->assertSame(5, $metrik['tidak_diambil']);
     }
 
-    public function test_indeks_bulan_ini_dan_bulan_lalu_diambil_dari_indeks_bulanan(): void
+    public function test_hanya_indeks_bulan_berjalan_yang_diambil_dari_indeks_bulanan(): void
     {
         $pangkalanA = $this->pangkalanKpi('PKL-001');
         $pangkalanB = $this->pangkalanKpi('PKL-002');
@@ -56,12 +57,11 @@ class KpiServiceTest extends KpiTestCase
         $metrikB = $service->metrikPangkalan($pangkalanB, '2026-10-31');
 
         $this->assertEqualsWithDelta(0.210000, $metrikA['indeks_bulan_ini'], 1e-9);
-        $this->assertEqualsWithDelta(0.200000, $metrikA['indeks_bulan_lalu'], 1e-9);
-        $this->assertSame('naik', $metrikA['arah_indeks']);
-        $this->assertEqualsWithDelta(5.0, $metrikA['selisih_indeks_persen'], 1e-9);
-
-        $this->assertSame('turun', $metrikB['arah_indeks']);
-        $this->assertEqualsWithDelta(2.857143, $metrikB['selisih_indeks_persen'], 1e-6);
+        $this->assertEqualsWithDelta(0.680000, $metrikB['indeks_bulan_ini'], 1e-9);
+        $this->assertArrayNotHasKey('indeks_bulan_lalu', $metrikA);
+        $this->assertArrayNotHasKey('arah_indeks', $metrikA);
+        $this->assertArrayNotHasKey('selisih_indeks', $metrikA);
+        $this->assertArrayNotHasKey('selisih_indeks_persen', $metrikA);
 
         // Indeks pangkalan lama tidak boleh menjadi fallback bila baris
         // indeks bulanan ada tetapi nilainya NULL.
@@ -72,8 +72,6 @@ class KpiServiceTest extends KpiTestCase
 
         $metrikC = $service->metrikPangkalan($pangkalanC, '2026-10-31');
         $this->assertNull($metrikC['indeks_bulan_ini']);
-        $this->assertNull($metrikC['indeks_bulan_lalu']);
-        $this->assertNull($metrikC['arah_indeks']);
     }
 
     private function indeksKpi(Pangkalan $pangkalan, string $bulan, ?string $nilai): IndeksBulanan

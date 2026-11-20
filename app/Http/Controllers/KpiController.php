@@ -43,7 +43,7 @@ class KpiController extends Controller
             : null;
         $urut = match ($data['urut'] ?? 'kode') {
             'rasio', 'rasio_ambil', 'rasio_terendah' => 'rasio',
-            'selisih', 'selisih_indeks' => 'selisih',
+            'tidak_diambil', 'tidak_diambil_terbanyak' => 'tidak_diambil',
             default => 'kode',
         };
         $batas = ($data['batas'] ?? 'semua') === 'lewat' ? 'lewat' : 'semua';
@@ -61,7 +61,6 @@ class KpiController extends Controller
             'batasBulanan' => (int) config('kuota.batas_bulanan'),
             'hariRasio' => (int) config('kuota.hari_rasio_ambil'),
             'bulanIndeks' => (int) config('kuota.bulan_indeks'),
-            'ambangSaran' => (float) config('kuota.ambang_saran_indeks_persen', 2),
         ]));
     }
 }

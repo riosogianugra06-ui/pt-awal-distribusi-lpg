@@ -10,6 +10,5 @@ return [
     'min_periode_ses' => 3,
     'hari_rasio_ambil' => 30, // jendela penilaian kinerja: rasio ambil & hari penuh
     'bulan_indeks' => 3,      // jendela indeks bulanan otomatis
-    'ambang_saran_indeks_persen' => 2, // selisih relatif agar KPI menampilkan ≈
     'maks_sa_harian' => 20000, // batas atas jumlah tabung per tanggal pada satu SA
 ];

@@ -18,7 +18,6 @@ return [
     'min_periode_ses'   => 3,
     'hari_rasio_ambil'  => 30,    // jendela KPI rasio ambil & hari penuh
     'bulan_indeks'      => 3,     // jendela indeks bulanan otomatis
-    'ambang_saran_indeks_persen' => 2, // ambang tampilan ≈ pada KPI
     'maks_sa_harian'    => 20000, // batas atas jumlah tabung per tanggal pada satu SA
 ];
 ```
@@ -177,22 +176,20 @@ Semua dihitung dari realisasi berstatus `dikonfirmasi`. Filter: rentang tanggal 
 |---|---|
 | Kuota terjadwal | Σ kuota_tabung yang punya jadwal pada rentang |
 | Realisasi | Σ tabung_terkirim |
-| Sisa kuota | Σ sisa_kuota |
 | Jumlah pengalihan | count(pengalihan) dan Σ jumlah_dialihkan |
 | Realisasi per area | Σ tabung_terkirim dikelompokkan `pangkalan.area` |
 | **Rasio ambil** (30 hari) | Σ tabung_terkirim ÷ Σ kuota_tabung per pangkalan, dalam % (1 desimal) |
+| **Tidak diambil** (30 hari) | Σ (kuota_tabung − tabung_terkirim) per pangkalan pada jendela 30 hari yang sama dengan rasio ambil |
 | **Hari penuh** (30 hari) | jumlah hari kirim dengan sisa_kuota = 0, ditampilkan "x dari y hari kirim" |
-| **Indeks bulan ini** | `indeks_bulanan.indeks` pangkalan pada bulan tanggal akhir, 6 desimal; NULL ditampilkan &mdash; |
-| **Bulan lalu** | `indeks_bulanan.indeks` bulan sebelumnya. ▲/▼/≈ membandingkan bulan ini dengan bulan lalu; ≈ bila selisih relatif < `config('kuota.ambang_saran_indeks_persen')` |
+| **Indeks** | `indeks_bulanan.indeks` pangkalan pada bulan tanggal akhir, 6 desimal; NULL ditampilkan &mdash; |
 | **Status batas** | "Lewat" bila pada jendela 30 hari ada hari dengan (terkirim + pengalihan masuk) > 125 atau bulan dengan total > 2.900; selain itu "Normal" |
 
 Contoh: kuota 4 hari kirim [125, 125, 100, 125], terkirim [125, 120, 100, 125] → rasio ambil = 470 ÷ 475 = **98,9%**,
-hari penuh = **3 dari 4**.
+hari penuh = **3 dari 4**, tidak diambil = **5 tabung**.
 
-Indeks bulan ini berasal dari perhitungan otomatis tanggal 1 (lihat bagian 2a), bukan dari input data master.
-Halaman KPI menampilkannya bersama indeks bulan lalu dan tanda ▲/▼/≈. Perubahan indeks dicatat sistem, sedangkan
-admin tetap dapat menyesuaikan **usulan kuota** di halaman Pembagian Kuota dengan alasan. **Tidak ada skor atau
-peringkat otomatis.**
+Indeks berasal dari perhitungan otomatis tanggal 1 dari tiga bulan terakhir (lihat bagian 2a), bukan dari input data master.
+Halaman KPI menampilkannya dalam satu kolom (bulan berjalan). Perubahan indeks dicatat sistem, sedangkan admin tetap dapat
+menyesuaikan **usulan kuota** di halaman Pembagian Kuota dengan alasan. **Tidak ada skor atau peringkat otomatis.**
 
 ## 8. Prediksi kebutuhan (SES) dan MAPE
 

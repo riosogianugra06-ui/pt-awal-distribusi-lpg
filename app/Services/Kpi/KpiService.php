@@ -221,23 +221,10 @@ class KpiService
                 ->values();
         }
 
-        if ($urutkan === 'selisih') {
+        if ($urutkan === 'tidak_diambil') {
             return $baris
                 ->sort(function (array $a, array $b): int {
-                    $selisihA = $a['selisih_indeks'];
-                    $selisihB = $b['selisih_indeks'];
-
-                    if ($selisihA === null && $selisihB === null) {
-                        return strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']);
-                    }
-                    if ($selisihA === null) {
-                        return 1;
-                    }
-                    if ($selisihB === null) {
-                        return -1;
-                    }
-
-                    return ($selisihB <=> $selisihA)
+                    return ((int) $b['tidak_diambil'] <=> (int) $a['tidak_diambil'])
                         ?: strcmp((string) $a['kode_pangkalan'], (string) $b['kode_pangkalan']);
                 })
                 ->values();
@@ -431,9 +418,9 @@ class KpiService
     }
 
     /**
-     * Memuat realisasi, pengalihan, dan indeks bulanan untuk kebutuhan
-     * rasio/hari penuh/status batas serta perbandingan indeks bulan ini
-     * dengan bulan lalu. Query agregat dilakukan sekali, bukan per pangkalan.
+     * Memuat realisasi, pengalihan, dan indeks bulan berjalan untuk kebutuhan
+     * rasio/hari penuh/status batas serta kolom indeks. Query agregat dilakukan
+     * sekali, bukan per pangkalan.
      *
      * @return array<string, mixed>
      */
@@ -475,21 +462,15 @@ class KpiService
             ->select('t.id_pangkalan_tujuan', 't.jumlah_dialihkan', 't.tanggal')
             ->get();
 
-        // Indeks bulan ini dan bulan lalu dimuat sekaligus untuk semua
-        // pangkalan. Baris yang tidak ada dibiarkan null.
+        // Hanya indeks bulan berjalan yang dipakai tampilan KPI.
         $bulanIni = $sampai->copy()->startOfMonth();
-        $bulanLalu = $bulanIni->copy()->subMonthNoOverflow();
         $indeksBulanan = [];
         $barisIndeks = DB::table('indeks_bulanan')
-            ->where(function ($query) use ($bulanIni, $bulanLalu): void {
-                $query->whereDate('bulan', $bulanIni->toDateString())
-                    ->orWhereDate('bulan', $bulanLalu->toDateString());
-            })
+            ->whereDate('bulan', $bulanIni->toDateString())
             ->get();
         foreach ($barisIndeks as $baris) {
             $id = (int) $baris->id_pangkalan;
-            $kunci = Carbon::parse($baris->bulan)->format('Y-m');
-            $indeksBulanan[$id][$kunci] = $baris->indeks === null ? null : (float) $baris->indeks;
+            $indeksBulanan[$id][$bulanIni->format('Y-m')] = $baris->indeks === null ? null : (float) $baris->indeks;
         }
 
         $per30 = [];
@@ -547,7 +528,6 @@ class KpiService
             'tanggalKirim' => $tanggalKirim,
             'bulanan' => $bulanan,
             'bulanIni' => $bulanIni->format('Y-m'),
-            'bulanLalu' => $bulanLalu->format('Y-m'),
             'indeksBulanan' => $indeksBulanan,
         ];
     }
@@ -592,29 +572,8 @@ class KpiService
         }
 
         $bulanIni = $data['bulanIni'];
-        $bulanLalu = $data['bulanLalu'];
         $petaIndeks = $data['indeksBulanan'][$id] ?? [];
-
         $indeksBulanIni = array_key_exists($bulanIni, $petaIndeks) ? $petaIndeks[$bulanIni] : null;
-        $indeksBulanLalu = array_key_exists($bulanLalu, $petaIndeks) ? $petaIndeks[$bulanLalu] : null;
-
-        $selisihIndeks = $indeksBulanIni !== null && $indeksBulanLalu !== null
-            ? abs($indeksBulanIni - $indeksBulanLalu)
-            : null;
-        $selisihPersen = $indeksBulanIni !== null && $indeksBulanLalu !== null && $indeksBulanLalu > 0
-            ? (abs($indeksBulanIni - $indeksBulanLalu) / $indeksBulanLalu) * 100
-            : null;
-
-        $ambang = (float) config('kuota.ambang_saran_indeks_persen', 2);
-        $arahIndeks = null;
-        if ($indeksBulanIni !== null && $indeksBulanLalu !== null) {
-            if ($indeksBulanIni === $indeksBulanLalu
-                || ($selisihPersen !== null && $selisihPersen < $ambang)) {
-                $arahIndeks = 'sama';
-            } else {
-                $arahIndeks = $indeksBulanIni > $indeksBulanLalu ? 'naik' : 'turun';
-            }
-        }
 
         return [
             'id_pangkalan' => $id,
@@ -625,15 +584,12 @@ class KpiService
             'status_pangkalan' => $pangkalan->status,
             'kuota' => (int) $metrik['kuota'],
             'realisasi' => (int) $metrik['terkirim'],
+            'tidak_diambil' => max(0, (int) $metrik['kuota'] - (int) $metrik['terkirim']),
             'rasio_ambil' => $rasio,
             'hari_penuh' => $hariPenuh,
             'hari_kirim' => $hariKirim,
             'teks_hari_penuh' => $hariPenuh.' dari '.$hariKirim.' hari kirim',
             'indeks_bulan_ini' => $indeksBulanIni,
-            'indeks_bulan_lalu' => $indeksBulanLalu,
-            'selisih_indeks' => $selisihIndeks,
-            'selisih_indeks_persen' => $selisihPersen,
-            'arah_indeks' => $arahIndeks,
             'status' => $status,
             'status_batas' => $status,
         ];

@@ -9,11 +9,13 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Data uji STQA untuk dijalankan di lokal saja.
  *
- * Seeder ini membangun data Agustus–Oktober 2026 lewat DataDummyTigaBulanSeeder,
+ * Seeder ini menghapus seluruh data operasional dan akun lama, membuat ulang
+ * akun uji, membangun data Agustus–Oktober 2026 lewat DataDummyTigaBulanSeeder,
  * menjaga PKL-009 sebagai pangkalan baru tanpa data operasional, lalu menghitung
  * indeks November 2026 dengan IndeksBulananService. Audit log dikosongkan dan
  * anchor baru dibuat agar Verifikasi Rantai tetap hijau.
@@ -24,7 +26,16 @@ class DataUjiSeeder extends Seeder
 
     private const PANGKALAN_BARU = 'PKL-009';
 
-    private const SANDI = 'password123';
+    /** Akun STQA; kata sandi disimpan polos di sini dan di-hash saat dibuat. */
+    private const AKUN = [
+        ['username' => 'pemilik', 'nama' => 'Pemilik Agen', 'role' => 'pemilik', 'status' => 'aktif', 'sandi' => 'pemilik123!', 'telepon' => '6281200000001'],
+        ['username' => 'admin', 'nama' => 'Admin Agen', 'role' => 'admin', 'status' => 'aktif', 'sandi' => 'admin123!', 'telepon' => '6281200000002'],
+        ['username' => 'admin2', 'nama' => 'Admin Nonaktif', 'role' => 'admin', 'status' => 'nonaktif', 'sandi' => 'admin2123!', 'telepon' => '6281200000003'],
+        ['username' => 'supir1', 'nama' => 'Supir 1', 'role' => 'supir', 'status' => 'aktif', 'sandi' => 'supir123!', 'telepon' => '6281200000011'],
+        ['username' => 'supir2', 'nama' => 'Supir 2', 'role' => 'supir', 'status' => 'aktif', 'sandi' => 'supir123!', 'telepon' => '6281200000012'],
+        ['username' => 'supir3', 'nama' => 'Supir 3', 'role' => 'supir', 'status' => 'aktif', 'sandi' => 'supir123!', 'telepon' => '6281200000013'],
+        ['username' => 'supir4', 'nama' => 'Supir 4', 'role' => 'supir', 'status' => 'aktif', 'sandi' => 'supir123!', 'telepon' => '6281200000014'],
+    ];
 
     public function run(): void
     {
@@ -34,6 +45,7 @@ class DataUjiSeeder extends Seeder
             return;
         }
 
+        $this->bersihkanDataLama();
         $this->siapkanAkun();
 
         $dummy = new DataDummyTigaBulanSeeder();
@@ -69,27 +81,50 @@ class DataUjiSeeder extends Seeder
     }
 
     /**
-     * Akun lokal dengan sandi yang mudah diingat untuk pengujian manual.
+     * Hapus seluruh data lama (termasuk akun) dengan urutan aman terhadap FK.
+     * Tidak mematikan foreign key dan tidak mengubah skema.
+     */
+    private function bersihkanDataLama(): void
+    {
+        $tabel = [
+            'notifikasi_wa',
+            'pengalihan',
+            'realisasi',
+            'jadwal_rute',
+            'kuota_harian',
+            'sa_harian',
+            'surat_alokasi',
+            'indeks_bulanan',
+            'pengambilan_historis',
+            'armada',
+            'pangkalan',
+            'notifications',
+            'sessions',
+            'jobs',
+            'failed_jobs',
+            'audit_logs',
+            'audit_chain_head',
+            'users',
+        ];
+
+        foreach ($tabel as $nama) {
+            DB::table($nama)->delete();
+        }
+    }
+
+    /**
+     * Akun lokal dengan sandi berbeda per peran agar test case STQA mudah
+     * dijalankan. Kata sandi selalu di-hash sebelum disimpan.
      */
     private function siapkanAkun(): void
     {
-        $akun = [
-            ['username' => 'admin', 'nama' => 'Admin Agen', 'role' => 'admin', 'status' => 'aktif'],
-            ['username' => 'pemilik', 'nama' => 'Pemilik Agen', 'role' => 'pemilik', 'status' => 'aktif'],
-            ['username' => 'admin2', 'nama' => 'Admin Nonaktif', 'role' => 'admin', 'status' => 'nonaktif'],
-            ['username' => 'supir1', 'nama' => 'Supir 1', 'role' => 'supir', 'status' => 'aktif'],
-            ['username' => 'supir2', 'nama' => 'Supir 2', 'role' => 'supir', 'status' => 'aktif'],
-            ['username' => 'supir3', 'nama' => 'Supir 3', 'role' => 'supir', 'status' => 'aktif'],
-            ['username' => 'supir4', 'nama' => 'Supir 4', 'role' => 'supir', 'status' => 'aktif'],
-        ];
-
-        foreach ($akun as $baris) {
+        foreach (self::AKUN as $baris) {
             $user = User::query()->firstOrNew(['username' => $baris['username']]);
             $user->nama = $baris['nama'];
-            $user->password = self::SANDI;
+            $user->password = Hash::make($baris['sandi']);
             $user->role = $baris['role'];
             $user->status = $baris['status'];
-            $user->no_telepon = $user->no_telepon ?: '6281200000000';
+            $user->no_telepon = $baris['telepon'];
             $user->save();
         }
     }
@@ -104,10 +139,11 @@ class DataUjiSeeder extends Seeder
         }
 
         $this->command->info('Data uji STQA siap. Hanya untuk lingkungan lokal.');
-        $this->command->info('Akun (sandi: '.self::SANDI.'):');
+        $this->command->info('Akun uji:');
 
+        $sandi = collect(self::AKUN)->pluck('sandi', 'username');
         $akun = User::query()
-            ->whereIn('username', ['admin', 'admin2', 'pemilik', 'supir1', 'supir2', 'supir3', 'supir4'])
+            ->whereIn('username', array_column(self::AKUN, 'username'))
             ->orderBy('role')
             ->orderBy('username')
             ->get(['username', 'nama', 'role', 'status']);
@@ -119,7 +155,7 @@ class DataUjiSeeder extends Seeder
                 $user->nama,
                 $user->role,
                 $user->status,
-                self::SANDI,
+                (string) $sandi->get($user->username, '-'),
             ])->all()
         );
 

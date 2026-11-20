@@ -106,11 +106,6 @@
             <small class="mute">Realisasi &divide; kuota terjadwal</small>
         </div>
         <div class="stat">
-            <span>Sisa kuota</span>
-            <b>{{ number_format($ringkasan['sisa'], 0, ',', '.') }}</b>
-            <small class="mute">Tabung yang belum terkirim</small>
-        </div>
-        <div class="stat">
             <span>Pengalihan</span>
             <b>{{ number_format($ringkasan['pengalihan_jumlah'], 0, ',', '.') }} kali</b>
             <small class="mute">{{ number_format($ringkasan['pengalihan_total'], 0, ',', '.') }} tabung dialihkan</small>
@@ -175,7 +170,7 @@
                 <select name="urut">
                     <option value="kode" @selected($urut === 'kode')>Kode pangkalan</option>
                     <option value="rasio" @selected($urut === 'rasio')>Rasio ambil terendah</option>
-                    <option value="selisih" @selected($urut === 'selisih')>Selisih indeks terbesar</option>
+                    <option value="tidak_diambil" @selected($urut === 'tidak_diambil')>Tidak diambil terbanyak</option>
                 </select>
             </label>
 
@@ -195,10 +190,10 @@
                 <tr>
                     <th>Pangkalan</th>
                     <th class="c">Realisasi</th>
+                    <th class="c">Tidak diambil</th>
                     <th>Rasio ambil</th>
                     <th class="c">Hari penuh</th>
-                    <th class="c">Indeks bulan ini</th>
-                    <th class="c">Bulan lalu</th>
+                    <th class="c">Indeks</th>
                     <th class="c">Batas</th>
                 </tr>
                 </thead>
@@ -210,6 +205,7 @@
                             <small>{{ $item['nama_pangkalan'] }} &middot; {{ $item['area'] }}</small>
                         </td>
                         <td class="c">{{ number_format($item['realisasi'], 0, ',', '.') }}</td>
+                        <td class="c">{{ number_format($item['tidak_diambil'], 0, ',', '.') }}</td>
                         <td>
                             @if ($item['rasio_ambil'] === null)
                                 <span class="mute">&mdash;</span>
@@ -230,25 +226,7 @@
                             @if ($item['indeks_bulan_ini'] === null)
                                 <span class="mute">&mdash;</span>
                             @else
-                                <div class="kpi-saran">
-                                    <div>{{ number_format($item['indeks_bulan_ini'], 6, ',', '.') }}</div>
-                                    @if ($item['arah_indeks'] === 'naik')
-                                        <small class="ok">▲ {{ number_format($item['selisih_indeks_persen'] ?? 0, 1, ',', '.') }}%</small>
-                                    @elseif ($item['arah_indeks'] === 'turun')
-                                        <small class="bad">▼ {{ number_format($item['selisih_indeks_persen'] ?? 0, 1, ',', '.') }}%</small>
-                                    @elseif ($item['arah_indeks'] === 'sama')
-                                        <small class="mute">≈ sama</small>
-                                    @else
-                                        <small class="mute">&mdash;</small>
-                                    @endif
-                                </div>
-                            @endif
-                        </td>
-                        <td class="c">
-                            @if ($item['indeks_bulan_lalu'] === null)
-                                <span class="mute">&mdash;</span>
-                            @else
-                                {{ number_format($item['indeks_bulan_lalu'], 6, ',', '.') }}
+                                {{ number_format($item['indeks_bulan_ini'], 6, ',', '.') }}
                             @endif
                         </td>
                         <td class="c">
@@ -292,12 +270,10 @@
 
     <p class="note">
         Kartu ringkasan mengikuti periode filter. Rasio ambil = realisasi &divide; kuota pada {{ $hariRasio }} hari terakhir.
-        Hari penuh = jumlah hari kirim dengan sisa kuota nol, ditampilkan sebagai x/y hari kirim. Indeks bulan ini dan
-        bulan lalu berasal dari perhitungan otomatis tanggal 1: pengambilan pangkalan &divide; total pengambilan semua
-        pangkalan aktif pada {{ $bulanIndeks }} bulan kalender sebelumnya. Indeks ini dipakai RBR sebagai dasar usulan
-        kuota; admin tetap dapat menyesuaikan usulan di halaman Pembagian Kuota. Tanda ▲/▼/≈ membandingkan indeks bulan
-        ini dengan bulan lalu, dengan ≈ bila selisih relatif di bawah
-        {{ number_format($ambangSaran, 0, ',', '.') }}%. Status &ldquo;Lewat&rdquo; = ada hari dengan (terkirim + pengalihan
+        Hari penuh = jumlah hari kirim dengan sisa kuota nol, ditampilkan sebagai x/y hari kirim. Tidak diambil = kuota
+        yang tidak diambil pangkalan (sisanya dialihkan ke pangkalan lain). Indeks dihitung otomatis setiap tanggal 1
+        dari {{ $bulanIndeks }} bulan terakhir dan dipakai RBR sebagai dasar usulan kuota; admin tetap dapat menyesuaikan
+        usulan di halaman Pembagian Kuota. Status &ldquo;Lewat&rdquo; = ada hari dengan (terkirim + pengalihan
         masuk) &gt; {{ number_format($batasHarian, 0, ',', '.') }} tabung atau bulan &gt;
         {{ number_format($batasBulanan, 0, ',', '.') }} tabung. Sumber indeks: realisasi berstatus
         dikonfirmasi/dikoreksi, atau data Pengambilan Awal bila bulan tersebut belum punya realisasi sistem.
