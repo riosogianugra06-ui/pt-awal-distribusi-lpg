@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('judul', 'Beranda') — {{ config('app.name') }}</title>
+    <title>@yield('judul', 'Ringkasan') — {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/favicon-192.png') }}">
@@ -15,7 +15,7 @@
     // sehingga dicek dengan Route::has() agar tidak error sebelum fitur dibuat.
     $menuPeran = [
         'admin' => [
-            ['route' => 'beranda', 'label' => 'Beranda'],
+            ['route' => 'beranda', 'label' => 'Ringkasan Hari Ini'],
             ['route' => 'admin.pangkalan.index', 'label' => 'Data Master'],
             ['route' => 'admin.sa.index', 'label' => 'Input SA'],
             ['route' => 'admin.pembagian.index', 'label' => 'Pembagian Kuota'],
@@ -26,7 +26,7 @@
             ['route' => 'admin.rekap.index', 'label' => 'Rekap Bulanan'],
         ],
         'pemilik' => [
-            ['route' => 'beranda', 'label' => 'Beranda'],
+            ['route' => 'beranda', 'label' => 'Ringkasan'],
             ['route' => 'kpi.index', 'label' => 'Kinerja Pangkalan'],
             ['route' => 'prediksi.index', 'label' => 'Prediksi Kebutuhan'],
             ['route' => 'pemilik.audit.index', 'label' => 'Audit Log'],
@@ -131,7 +131,7 @@
         @endif
         <main class="main">
             @sectionMissing('tanpa_judul')
-                <h1>@yield('judul', 'Beranda')</h1>
+                <h1>@yield('judul', 'Ringkasan')</h1>
             @endif
             @yield('content')
         </main>

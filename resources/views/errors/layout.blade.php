@@ -19,7 +19,7 @@
         <div class="login" style="text-align:center">
             <h2>@yield('judul')</h2>
             <p>@yield('pesan')</p>
-            <a class="btn" href="{{ url('/') }}">Kembali ke Beranda</a>
+            <a class="btn" href="{{ url('/') }}">Kembali ke Ringkasan</a>
         </div>
     </div>
 </div>

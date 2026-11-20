@@ -286,6 +286,15 @@ class DataUjiSeederTest extends TestCase
             'Setiap pengalihan harus punya notifikasi tambahan_kuota terkirim.'
         );
 
+        $kuotaBerubahSetelahWa = DB::table('notifikasi_wa as n')
+            ->join('jadwal_rute as j', 'j.id_jadwal', '=', 'n.id_jadwal')
+            ->join('kuota_harian as k', 'k.id_kuota', '=', 'j.id_kuota')
+            ->where('n.jenis_notif', 'jadwal')
+            ->where('n.status_kirim', 'terkirim')
+            ->whereColumn('k.updated_at', '>', 'n.waktu_kirim')
+            ->count();
+        $this->assertSame(0, $kuotaBerubahSetelahWa, 'Kuota data uji tidak boleh tampak berubah setelah WA jadwal terkirim.');
+
         $totalDialihkan = (int) DB::table('pengalihan')->sum('jumlah_dialihkan');
         $terbesar = (int) DB::table('pengalihan')
             ->selectRaw('SUM(jumlah_dialihkan) as total')

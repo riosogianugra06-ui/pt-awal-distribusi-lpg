@@ -518,6 +518,7 @@ class DataDummyTigaBulanSeeder extends Seeder
 
             $kuotaTanggal = [];
             $kuotaId = [];
+            $waktuBagi = Carbon::parse($ymd)->subDay()->setTime(15, 0)->toDateTimeString();
 
             foreach ($barisKuota as $idPangkalan => $baris) {
                 if ($baris['kuota'] <= 0) {
@@ -534,8 +535,10 @@ class DataDummyTigaBulanSeeder extends Seeder
                     'usulan_manual' => $baris['manual'],
                     'alasan_ubah' => $baris['alasan'],
                     'id_user' => $this->admin->id_user,
-                    'created_at' => now(),
-                    'updated_at' => now(),
+                    // Pembagian disimpan sehari sebelum hari kirim, jadi selalu
+                    // lebih awal dari waktu kirim WA jadwal (07.00–08.59).
+                    'created_at' => $waktuBagi,
+                    'updated_at' => $waktuBagi,
                 ], 'id_kuota');
 
                 $kuotaTanggal[$idPangkalan] = $baris['kuota'];
