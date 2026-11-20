@@ -180,3 +180,5 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
   .main{padding:12px 10px 32px}
   .phonewrap{margin:0 -10px}
 }
+a.btn{display:inline-block;text-decoration:none}
+tr.baris-total td{background:var(--head);font-weight:600;border-top:2px solid var(--line)}

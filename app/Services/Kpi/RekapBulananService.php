@@ -8,6 +8,7 @@ use App\Services\Audit\AuditLogger;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -76,6 +77,94 @@ class RekapBulananService
     public function baris(CarbonInterface|string $bulan): Collection
     {
         return $this->rekapBulanan($bulan)['pangkalan'];
+    }
+
+    /**
+     * Daftar bulan untuk halaman Rekap Bulanan: setiap bulan yang punya SA
+     * atau jadwal, ditambah bulan berjalan, diurutkan dari yang terbaru.
+     * Angka kuota, terkirim, dan dialihkan diambil dari KpiService::ringkasan()
+     * agar sama dengan Penilaian Kinerja Pangkalan dan isi CSV.
+     *
+     * @return Collection<int, array{
+     *     bulan: string,
+     *     dok_sa: int,
+     *     total_sa: int,
+     *     total_kuota: int,
+     *     terkirim: int,
+     *     dialihkan: int,
+     *     rasio_ambil_persen: float|null,
+     *     berjalan: bool,
+     *     ada_data: bool
+     * }>
+     */
+    public function daftarBulan(): Collection
+    {
+        $bulanIni = now()->format('Y-m');
+
+        $tanggal = DB::table('sa_harian')->distinct()->pluck('tanggal')
+            ->merge(DB::table('jadwal_rute')->distinct()->pluck('tanggal'));
+
+        $daftar = $tanggal
+            ->map(static fn ($nilai): string => Carbon::parse((string) $nilai)->format('Y-m'))
+            ->push($bulanIni)
+            ->unique()
+            ->filter(static fn (string $bulan): bool => $bulan <= $bulanIni)
+            ->sortDesc()
+            ->values();
+
+        return $daftar->map(function (string $bulan) use ($bulanIni): array {
+            $awal = $this->tanggalAwal($bulan);
+            $akhir = $awal->copy()->endOfMonth()->startOfDay();
+
+            $dokSa = DB::table('surat_alokasi')
+                ->whereDate('periode_awal', '>=', $awal->toDateString())
+                ->whereDate('periode_awal', '<=', $akhir->toDateString())
+                ->count();
+
+            $totalSa = (int) DB::table('sa_harian')
+                ->whereDate('tanggal', '>=', $awal->toDateString())
+                ->whereDate('tanggal', '<=', $akhir->toDateString())
+                ->sum('jumlah_tabung');
+
+            $ringkasan = $this->kpi->ringkasan($awal, $akhir);
+            $kuota = $ringkasan['kuota_terjadwal'];
+
+            return [
+                'bulan' => $bulan,
+                'dok_sa' => $dokSa,
+                'total_sa' => $totalSa,
+                'total_kuota' => $kuota,
+                'terkirim' => $ringkasan['terkirim'],
+                'dialihkan' => $ringkasan['pengalihan_total'],
+                'rasio_ambil_persen' => $kuota > 0
+                    ? round(($ringkasan['terkirim'] / $kuota) * 100, 1)
+                    : null,
+                'berjalan' => $bulan === $bulanIni,
+                'ada_data' => $dokSa > 0 || $totalSa > 0 || $kuota > 0,
+            ];
+        });
+    }
+
+    /**
+     * Total satu bulan untuk baris "Total" pada pratinjau.
+     *
+     * @param  Collection<int, array<string, mixed>>  $pangkalan
+     * @return array<string, int|float|null>
+     */
+    public function totalBaris(Collection $pangkalan): array
+    {
+        $kuota = (int) $pangkalan->sum('total_kuota');
+        $terkirim = (int) $pangkalan->sum('total_terkirim');
+
+        return [
+            'hari_kirim' => null,
+            'total_kuota' => $kuota,
+            'total_terkirim' => $terkirim,
+            'total_sisa' => (int) $pangkalan->sum('total_sisa'),
+            'pengalihan_keluar' => (int) $pangkalan->sum('pengalihan_keluar'),
+            'pengalihan_masuk' => (int) $pangkalan->sum('pengalihan_masuk'),
+            'rasio_ambil_persen' => $kuota > 0 ? round(($terkirim / $kuota) * 100, 1) : null,
+        ];
     }
 
     /**

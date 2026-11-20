@@ -514,7 +514,7 @@ class DataDummyTigaBulanSeeder extends Seeder
             // dihabiskan dengan simulasi usulan manual admin.
             $jumlahSa = (int) $saHarian->jumlah_tabung;
             $belumTerbagi = max(0, $jumlahSa - array_sum(array_column($barisKuota, 'kuota')));
-            $barisKuota = $this->habiskanSisaSa($bulan, $barisKuota, $belumTerbagi);
+            $barisKuota = $this->habiskanSisaSa($ymd, $bulan, $barisKuota, $belumTerbagi);
 
             $kuotaTanggal = [];
             $kuotaId = [];
@@ -562,11 +562,18 @@ class DataDummyTigaBulanSeeder extends Seeder
      * pangkalan besar terakhir. Penambahan dicatat sebagai usulan manual
      * agar terlihat seperti koreksi admin pada data uji.
      *
+     * Sisa dibagikan bergilir satu tabung per pangkalan agar tidak menumpuk
+     * di kode terkecil dan indeks dasar tetap wajar.
+     *
      * @param  array<int, array{usulan: int, kuota: int, status: string, manual: bool, alasan: string|null}>  $barisKuota
      * @return array<int, array{usulan: int, kuota: int, status: string, manual: bool, alasan: string|null}>
      */
-    private function habiskanSisaSa(string $bulan, array $barisKuota, int $belumTerbagi): array
-    {
+    private function habiskanSisaSa(
+        string $ymd,
+        string $bulan,
+        array $barisKuota,
+        int $belumTerbagi
+    ): array {
         if ($belumTerbagi <= 0) {
             return $barisKuota;
         }
@@ -574,55 +581,69 @@ class DataDummyTigaBulanSeeder extends Seeder
         $batasHarian = (int) config('kuota.batas_harian', 125);
         $batasBulanan = (int) config('kuota.batas_bulanan', 2900);
 
-        foreach (['reguler', 'besar'] as $grup) {
-            foreach ($barisKuota as $idPangkalan => &$baris) {
-                if ($belumTerbagi <= 0) {
-                    break 2;
-                }
-
-                $pangkalan = $this->pangkalan[$idPangkalan] ?? null;
-                if ($pangkalan === null) {
-                    continue;
-                }
-
-                $besar = (bool) $pangkalan['besar'];
-                if (($besar ? 'besar' : 'reguler') !== $grup) {
-                    continue;
-                }
-
-                if ($besar) {
-                    $tambah = $belumTerbagi;
-                } else {
-                    $bulanan = ($this->kuotaBulan[$bulan][$idPangkalan] ?? 0)
-                        + ($this->masukBulan[$bulan][$idPangkalan] ?? 0)
-                        + $baris['kuota'];
-                    $ruang = min(
-                        $batasHarian - $baris['kuota'],
-                        $batasBulanan - $bulanan
-                    );
-                    $tambah = max(0, min($belumTerbagi, $ruang));
-                }
-
-                if ($tambah <= 0) {
-                    continue;
-                }
-
-                $baris['kuota'] += $tambah;
-                $baris['usulan'] += $tambah;
-                $baris['manual'] = true;
-                $baris['alasan'] = 'Menghabiskan sisa SA';
-
-                if ($besar
-                    && ($baris['kuota'] > $batasHarian
-                        || ($this->kuotaBulan[$bulan][$idPangkalan] ?? 0)
-                            + ($this->masukBulan[$bulan][$idPangkalan] ?? 0)
-                            + $baris['kuota'] > $batasBulanan)) {
-                    $baris['status'] = 'melampaui_standar';
-                }
-
-                $belumTerbagi -= $tambah;
+        $reguler = [];
+        foreach ($barisKuota as $idPangkalan => $baris) {
+            $pangkalan = $this->pangkalan[$idPangkalan] ?? null;
+            if ($pangkalan !== null && ! $pangkalan['besar']) {
+                $reguler[] = $idPangkalan;
             }
-            unset($baris);
+        }
+
+        // Mulai bergilir dari titik berbeda setiap tanggal agar sisa yang
+        // tidak habis dalam satu putaran tidak selalu jatuh ke kode terkecil.
+        $jumlahReguler = count($reguler);
+        $offset = $jumlahReguler > 0
+            ? Carbon::parse($ymd)->dayOfYear % $jumlahReguler
+            : 0;
+
+        while ($belumTerbagi > 0 && $jumlahReguler > 0) {
+            $adaYangDitambah = false;
+
+            for ($k = 0; $k < $jumlahReguler && $belumTerbagi > 0; $k++) {
+                $idPangkalan = $reguler[($offset + $k) % $jumlahReguler];
+                $baris = $barisKuota[$idPangkalan];
+
+                $bulanan = ($this->kuotaBulan[$bulan][$idPangkalan] ?? 0)
+                    + ($this->masukBulan[$bulan][$idPangkalan] ?? 0)
+                    + $baris['kuota'];
+                $ruang = min(
+                    $batasHarian - $baris['kuota'],
+                    $batasBulanan - $bulanan
+                );
+
+                if ($ruang <= 0) {
+                    continue;
+                }
+
+                $barisKuota[$idPangkalan]['kuota']++;
+                $barisKuota[$idPangkalan]['usulan']++;
+                $barisKuota[$idPangkalan]['manual'] = true;
+                $barisKuota[$idPangkalan]['alasan'] = 'Menghabiskan sisa SA';
+                $belumTerbagi--;
+                $adaYangDitambah = true;
+            }
+
+            if (! $adaYangDitambah) {
+                break;
+            }
+        }
+
+        // Pangkalan besar menampung sisa terakhir tanpa batas 125/2.900.
+        if ($belumTerbagi > 0) {
+            foreach ($barisKuota as $idPangkalan => $baris) {
+                $pangkalan = $this->pangkalan[$idPangkalan] ?? null;
+                if ($pangkalan === null || ! $pangkalan['besar']) {
+                    continue;
+                }
+
+                $barisKuota[$idPangkalan]['kuota'] += $belumTerbagi;
+                $barisKuota[$idPangkalan]['usulan'] += $belumTerbagi;
+                $barisKuota[$idPangkalan]['manual'] = true;
+                $barisKuota[$idPangkalan]['alasan'] = 'Menghabiskan sisa SA';
+                $barisKuota[$idPangkalan]['status'] = 'melampaui_standar';
+                $belumTerbagi = 0;
+                break;
+            }
         }
 
         // Pengaman: bila tidak ada pangkalan besar yang dicentang, pakai
@@ -775,16 +796,21 @@ class DataDummyTigaBulanSeeder extends Seeder
                 continue;
             }
 
-            $kandidat = $this->kandidatPenerima($realisasi['asal']);
+            while ($sisa > 0) {
+                $idTujuan = $this->pilihPenerima(
+                    $ymd,
+                    $bulan,
+                    $realisasi['asal'],
+                    $kuotaTanggal
+                );
 
-            foreach ($kandidat as $idTujuan) {
-                if ($sisa <= 0) {
+                if ($idTujuan === null) {
                     break;
                 }
 
                 $kapasitas = $this->kapasitasPenerima($ymd, $bulan, $idTujuan, $kuotaTanggal);
                 if ($kapasitas <= 0) {
-                    continue;
+                    break;
                 }
 
                 $jumlah = min($sisa, $kapasitas);
@@ -805,13 +831,21 @@ class DataDummyTigaBulanSeeder extends Seeder
     }
 
     /**
-     * Penerima diurutkan sesuai prioritas docs/03 bagian 6: area yang sama,
-     * area lain, lalu pangkalan besar.
+     * Pilih satu penerima yang memenuhi aturan docs/03 bagian 6.
      *
-     * @return array<int, int>
+     * Prioritas grup tetap: area yang sama, area lain, lalu pangkalan besar.
+     * Di dalam grup, penerima dengan total pengalihan masuk bulan itu paling
+     * sedikit dipilih lebih dulu. Tie-break memakai kode pangkalan agar hasil
+     * seeder deterministik dan tidak menumpuk di kode terkecil.
+     *
+     * @param  array<int, int>  $kuotaTanggal
      */
-    private function kandidatPenerima(int $asal): array
-    {
+    private function pilihPenerima(
+        string $ymd,
+        string $bulan,
+        int $asal,
+        array $kuotaTanggal
+    ): ?int {
         $areaAsal = $this->pangkalan[$asal]['area'] ?? null;
         $kandidat = [];
 
@@ -821,23 +855,31 @@ class DataDummyTigaBulanSeeder extends Seeder
                 continue;
             }
 
-            $grup = $pangkalan['besar']
-                ? 2
-                : ($pangkalan['area'] === $areaAsal ? 0 : 1);
+            if ($this->kapasitasPenerima($ymd, $bulan, $id, $kuotaTanggal) <= 0) {
+                continue;
+            }
 
             $kandidat[] = [
                 'id' => $id,
-                'grup' => $grup,
+                'grup' => $pangkalan['besar']
+                    ? 2
+                    : ($pangkalan['area'] === $areaAsal ? 0 : 1),
+                'masuk_bulan' => $this->masukBulan[$bulan][$id] ?? 0,
                 'kode' => $pangkalan['kode'],
             ];
         }
 
+        if ($kandidat === []) {
+            return null;
+        }
+
         usort($kandidat, static function (array $a, array $b): int {
             return ($a['grup'] <=> $b['grup'])
+                ?: ($a['masuk_bulan'] <=> $b['masuk_bulan'])
                 ?: strcmp($a['kode'], $b['kode']);
         });
 
-        return array_column($kandidat, 'id');
+        return $kandidat[0]['id'];
     }
 
     /**
@@ -1031,5 +1073,25 @@ class DataDummyTigaBulanSeeder extends Seeder
                 $belumDialihkan
             ));
         }
+
+        $penerima = DB::table('pengalihan as t')
+            ->join('pangkalan as p', 'p.id_pangkalan', '=', 't.id_pangkalan_tujuan')
+            ->whereBetween('t.tanggal', ['2026-08-01', '2026-10-31'])
+            ->selectRaw('p.kode_pangkalan, p.area, SUM(t.jumlah_dialihkan) as total_masuk')
+            ->groupBy('p.id_pangkalan', 'p.kode_pangkalan', 'p.area')
+            ->orderByDesc('total_masuk')
+            ->orderBy('p.kode_pangkalan')
+            ->limit(5)
+            ->get();
+
+        $this->command?->info('5 penerima pengalihan terbesar (Agustus–Oktober 2026):');
+        $this->command?->table(
+            ['Kode', 'Area', 'Total masuk 3 bulan'],
+            $penerima->map(static fn ($baris): array => [
+                (string) $baris->kode_pangkalan,
+                (string) $baris->area,
+                number_format((int) $baris->total_masuk, 0, ',', '.'),
+            ])->all()
+        );
     }
 }

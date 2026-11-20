@@ -285,6 +285,18 @@ class DataUjiSeederTest extends TestCase
                 ->count(),
             'Setiap pengalihan harus punya notifikasi tambahan_kuota terkirim.'
         );
+
+        $totalDialihkan = (int) DB::table('pengalihan')->sum('jumlah_dialihkan');
+        $terbesar = (int) DB::table('pengalihan')
+            ->selectRaw('SUM(jumlah_dialihkan) as total')
+            ->groupBy('id_pangkalan_tujuan')
+            ->orderByDesc('total')
+            ->value('total');
+        $this->assertLessThanOrEqual(
+            0.05 * $totalDialihkan,
+            $terbesar,
+            'Pengalihan harus tersebar: satu penerima maksimal 5% dari total tiga bulan.'
+        );
     }
 
     private function periksaIndeksNovember(): void
@@ -303,6 +315,13 @@ class DataUjiSeederTest extends TestCase
         $this->assertNotNull($indeks);
         $this->assertNotNull($indeks->indeks);
         $this->assertSame((string) $indeks->indeks, (string) $pkl001->indeks);
+
+        $rataRata = 1 / 116;
+        $this->assertLessThanOrEqual(
+            1.5 * $rataRata,
+            (float) $indeks->indeks,
+            'Indeks PKL-001 tidak boleh menggelembung karena sisa SA atau pengalihan menumpuk di kode pertama.'
+        );
     }
 
     private function periksaAuditBersihDanAnchorBaru(): void

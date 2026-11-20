@@ -51,15 +51,105 @@ class RekapTest extends KpiTestCase
                 ->assertForbidden();
 
             $this->actingAs($pengguna)
+                ->get(route('admin.rekap.lihat', ['bulan' => '2026-10']))
+                ->assertForbidden();
+
+            $this->actingAs($pengguna)
                 ->get(route('admin.rekap.unduh', ['bulan' => '2026-10']))
                 ->assertForbidden();
         }
 
         $this->actingAs($this->admin)
-            ->get(route('admin.rekap.index', ['bulan' => '2026-10']))
+            ->get(route('admin.rekap.index'))
             ->assertOk()
             ->assertSee('Rekap Bulanan')
-            ->assertSee('Unduh Rekap');
+            ->assertSee('Rekap per bulan');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.rekap.lihat', ['bulan' => '2026-10']))
+            ->assertOk()
+            ->assertSee('Oktober 2026')
+            ->assertSee('Unduh CSV');
+    }
+
+    public function test_daftar_bulan_menampilkan_riwayat_dan_bulan_berjalan(): void
+    {
+        $pangkalanA = $this->pangkalanKpi('PKL-001', 'Area A');
+        $pangkalanB = $this->pangkalanKpi('PKL-002', 'Area B');
+
+        $this->realisasiKpi($pangkalanA, '2026-09-10', 100, 100);
+        $this->realisasiKpi($pangkalanA, '2026-10-01', 1000, 900);
+        $realisasi = $this->realisasiKpi($pangkalanA, '2026-10-02', 500, 480);
+        $this->realisasiKpi($pangkalanB, '2026-10-02', 300, 300);
+        $this->pengalihanKpi($realisasi, $pangkalanB, 20, '2026-10-02');
+
+        $daftar = app(RekapBulananService::class)->daftarBulan();
+
+        $this->assertSame(['2026-11', '2026-10', '2026-09'], $daftar->pluck('bulan')->all());
+
+        $november = $daftar[0];
+        $this->assertTrue($november['berjalan']);
+        $this->assertFalse($november['ada_data']);
+
+        $oktober = $daftar[1];
+        $this->assertFalse($oktober['berjalan']);
+        $this->assertTrue($oktober['ada_data']);
+        $this->assertSame(3, $oktober['dok_sa']);
+        $this->assertSame(1800, $oktober['total_sa']);
+        $this->assertSame(1800, $oktober['total_kuota']);
+        $this->assertSame(1680, $oktober['terkirim']);
+        $this->assertSame(20, $oktober['dialihkan']);
+        $this->assertSame(93.3, $oktober['rasio_ambil_persen']);
+
+        $ringkasan = app(KpiService::class)->ringkasan('2026-10-01', '2026-10-31');
+        $this->assertSame($ringkasan['kuota_terjadwal'], $oktober['total_kuota']);
+        $this->assertSame($ringkasan['terkirim'], $oktober['terkirim']);
+        $this->assertSame($ringkasan['pengalihan_total'], $oktober['dialihkan']);
+
+        $html = $this->actingAs($this->admin)
+            ->get(route('admin.rekap.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['November 2026', 'Oktober 2026', 'September 2026'])
+            ->assertSee('Berjalan')
+            ->assertSee('Selesai')
+            ->assertSee('Belum ada data')
+            ->assertSee('1.800')
+            ->assertSee('1.680')
+            ->assertSee('93,3%')
+            ->assertSee('href="'.e(route('admin.rekap.lihat', ['bulan' => '2026-10'])).'"', false)
+            ->assertSee('href="'.e(route('admin.rekap.unduh', ['bulan' => '2026-09'])).'"', false)
+            ->assertDontSee('href="'.e(route('admin.rekap.lihat', ['bulan' => '2026-11'])).'"', false)
+            ->getContent();
+
+        $this->assertSame(1, substr_count($html, '<h1'), 'Judul halaman tidak boleh dobel.');
+    }
+
+    public function test_lihat_menampilkan_baris_total_dan_halaman(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            $pangkalan = $this->pangkalanKpi(sprintf('PKL-%03d', $i));
+            $this->realisasiKpi($pangkalan, '2026-10-05', 100, 90);
+        }
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.rekap.lihat', ['bulan' => '2026-10']))
+            ->assertOk()
+            ->assertSee('PKL-001')
+            ->assertSee('PKL-025')
+            ->assertDontSee('PKL-026')
+            ->assertSee('Total 30 pangkalan')
+            ->assertSee('3.000')
+            ->assertSee('2.700')
+            ->assertSee('90,0%')
+            ->assertSee('Halaman 1 dari 2');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.rekap.lihat', ['bulan' => '2026-10', 'page' => 2]))
+            ->assertOk()
+            ->assertSee('PKL-026')
+            ->assertSee('PKL-030')
+            ->assertDontSee('PKL-024')
+            ->assertSee('Total 30 pangkalan');
     }
 
     public function test_csv_memiliki_bom_header_dan_angka_sama_dengan_kpi(): void
@@ -135,15 +225,19 @@ class RekapTest extends KpiTestCase
     public function test_bulan_masa_depan_dan_format_salah_ditolak(): void
     {
         $this->actingAs($this->admin)
-            ->get(route('admin.rekap.index', ['bulan' => '2026-12']))
+            ->get(route('admin.rekap.lihat', ['bulan' => '2026-12']))
             ->assertSessionHasErrors('bulan');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.rekap.index', ['bulan' => '2026-13']))
+            ->get(route('admin.rekap.lihat', ['bulan' => '2026-13']))
             ->assertSessionHasErrors('bulan');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.rekap.index', ['bulan' => 'oktober']))
+            ->get(route('admin.rekap.lihat', ['bulan' => 'oktober']))
+            ->assertSessionHasErrors('bulan');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.rekap.lihat'))
             ->assertSessionHasErrors('bulan');
 
         $this->actingAs($this->admin)

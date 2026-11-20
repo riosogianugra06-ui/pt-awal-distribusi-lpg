@@ -4,15 +4,14 @@
 
 @section('content')
     @php
-        $namaBulan = \Illuminate\Support\Carbon::createFromFormat('!Y-m', $bulan)
+        $angka = static fn (int $nilai): string => number_format($nilai, 0, ',', '.');
+        $namaBulan = static fn (string $bulan): string => \Illuminate\Support\Carbon::createFromFormat('!Y-m', $bulan)
             ->locale('id')
             ->translatedFormat('F Y');
     @endphp
 
-    <h1>Rekap Bulanan</h1>
     <p class="mute" style="margin-top:0;margin-bottom:16px">
-        Unduh rekap realisasi per pangkalan dalam satu bulan. Angka rekap mengikuti
-        perhitungan Penilaian Kinerja Pangkalan.
+        Pilih bulan lalu lihat atau unduh. Angka rekap sama dengan Penilaian Kinerja Pangkalan.
     </p>
 
     @if ($errors->any())
@@ -22,41 +21,75 @@
         </div>
     @endif
 
-    <div class="card" style="margin-bottom:16px">
-        <form method="GET" action="{{ route('admin.rekap.index') }}" class="row" style="margin-bottom:0">
-            <label class="f">Bulan
-                <input type="month" name="bulan" value="{{ $bulan }}" max="{{ now()->format('Y-m') }}">
-            </label>
-
-            <button type="submit" class="btn sec">Tampilkan</button>
-
-            <a class="btn" href="{{ route('admin.rekap.unduh', ['bulan' => $bulan]) }}">
-                Unduh Rekap
-            </a>
-
-            <span class="mute" style="margin-left:auto;align-self:center">{{ $namaBulan }}</span>
-        </form>
-    </div>
-
-    <div class="cards">
-        <div class="stat">
-            <span>Jumlah pangkalan</span>
-            <b>{{ number_format($jumlahPangkalan, 0, ',', '.') }}</b>
-        </div>
-        <div class="stat">
-            <span>Total kuota</span>
-            <b>{{ number_format($ringkasan['kuota_terjadwal'], 0, ',', '.') }}</b>
-        </div>
-        <div class="stat">
-            <span>Total terkirim</span>
-            <b>{{ number_format($ringkasan['terkirim'], 0, ',', '.') }}</b>
-        </div>
-    </div>
-
     <div class="card">
-        <h2 style="margin-top:0;color:var(--navy)">Pratinjau {{ $namaBulan }}</h2>
-        <p class="mute" style="margin-bottom:0">
-            Berkas CSV memakai pemisah titik koma, berisi kolom kode pangkalan, nama, area,
+        <h2 style="margin:0;color:var(--navy)">Rekap per bulan</h2>
+        <p class="mute" style="margin-top:4px;margin-bottom:12px">
+            Bulan berjalan masih berjalan &mdash; angkanya bisa berubah sampai akhir bulan.
+        </p>
+
+        <div class="tw">
+            <table>
+                <thead>
+                <tr>
+                    <th>Bulan</th>
+                    <th class="c">Dok SA</th>
+                    <th class="r">Total SA</th>
+                    <th class="r">Total kuota</th>
+                    <th class="r">Terkirim</th>
+                    <th class="r">Dialihkan</th>
+                    <th class="r">Rasio ambil</th>
+                    <th class="c">Status</th>
+                    <th class="c">Aksi</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach ($daftarBulan as $item)
+                    <tr>
+                        <td>
+                            <b @class(['mute' => ! $item['ada_data']])>{{ $namaBulan($item['bulan']) }}</b>
+                        </td>
+                        <td class="c">{{ $item['dok_sa'] }}</td>
+                        @if ($item['ada_data'])
+                            <td class="r">{{ $angka($item['total_sa']) }}</td>
+                            <td class="r">{{ $angka($item['total_kuota']) }}</td>
+                            <td class="r">{{ $angka($item['terkirim']) }}</td>
+                            <td class="r">{{ $angka($item['dialihkan']) }}</td>
+                            <td class="r">
+                                @if ($item['rasio_ambil_persen'] === null)
+                                    <span class="mute">&mdash;</span>
+                                @else
+                                    {{ number_format($item['rasio_ambil_persen'], 1, ',', '.') }}%
+                                @endif
+                            </td>
+                        @else
+                            @for ($i = 0; $i < 5; $i++)
+                                <td class="r mute">&mdash;</td>
+                            @endfor
+                        @endif
+                        <td class="c">
+                            @if ($item['berjalan'])
+                                <span class="pill warn">Berjalan</span>
+                            @else
+                                <span class="pill ok">Selesai</span>
+                            @endif
+                        </td>
+                        <td class="c">
+                            @if ($item['ada_data'])
+                                <a class="btn sec sm" href="{{ route('admin.rekap.lihat', ['bulan' => $item['bulan']]) }}">Lihat</a>
+                                <a class="btn sm" href="{{ route('admin.rekap.unduh', ['bulan' => $item['bulan']]) }}"
+                                   title="Unduh rekap {{ $namaBulan($item['bulan']) }} (CSV)">&#11015; CSV</a>
+                            @else
+                                <span class="mute">Belum ada data</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        <p class="mute" style="margin-bottom:0;margin-top:10px;font-size:13px">
+            Berkas CSV memakai pemisah titik koma dan berisi kolom kode pangkalan, nama, area,
             indeks bulan, hari kirim, kuota, realisasi, sisa, pengalihan, dan rasio ambil.
         </p>
     </div>

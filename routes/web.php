@@ -122,6 +122,7 @@ Route::middleware('auth')->group(function () {
 
         // Rekap bulanan (US-13). Unduhan memakai bulan berformat YYYY-MM.
         Route::get('/rekap', [RekapController::class, 'index'])->name('rekap.index');
+        Route::get('/rekap/lihat', [RekapController::class, 'lihat'])->name('rekap.lihat');
         Route::get('/rekap/unduh', [RekapController::class, 'unduh'])->name('rekap.unduh');
     });
 
