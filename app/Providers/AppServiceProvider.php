@@ -34,12 +34,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Pembatas percobaan login: 5 kali per menit per kombinasi username + IP
-        // (lihat docs/06-keamanan.md bagian 2).
+        // Pembatas percobaan login (lihat docs/06-keamanan.md bagian 2):
+        // - 5 kali per menit per kombinasi username + IP;
+        // - 20 kali per menit per IP, agar satu IP tidak bisa mencoba banyak username.
         RateLimiter::for('login', function (Request $request) {
             $kunci = strtolower((string) $request->input('username')).'|'.$request->ip();
 
-            return Limit::perMinute(5)->by($kunci);
+            return [
+                Limit::perMinute(5)->by($kunci),
+                Limit::perMinute(20)->by('ip|'.$request->ip()),
+            ];
         });
 
         Gate::policy(JadwalRute::class, JadwalRutePolicy::class);

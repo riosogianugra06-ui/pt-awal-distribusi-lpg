@@ -276,7 +276,7 @@ class AuditLogPemilikTest extends TestCase
             ->assertDontSee('alasan-satu');
     }
 
-    public function test_baris_terakhir_anchor_ditampilkan_bila_ada(): void
+    public function test_anchor_tidak_ditampilkan_walau_berkas_ada(): void
     {
         $this->catat($this->admin);
 
@@ -288,20 +288,20 @@ class AuditLogPemilikTest extends TestCase
         $this->actingAs($this->pemilik)
             ->get(route('pemilik.audit.index'))
             ->assertOk()
-            ->assertSee('Anchor terakhir')
-            ->assertSee('2026-10-12 23:55:00;1;abc123def456')
-            ->assertDontSee('Anchor harian belum dibuat (dijalankan otomatis pukul 23.55).');
+            ->assertSee('Verifikasi Rantai')
+            ->assertDontSee('Anchor terakhir')
+            ->assertDontSee('2026-10-12 23:55:00;1;abc123def456');
     }
 
-    public function test_pesan_anchor_belum_ada_bila_berkas_tidak_ditemukan(): void
+    public function test_tidak_ada_pesan_anchor_bila_berkas_tidak_ditemukan(): void
     {
         Config::set('audit.anchor_path', storage_path('framework/testing/tidak-ada-'.uniqid().'.log'));
 
         $this->actingAs($this->pemilik)
             ->get(route('pemilik.audit.index'))
             ->assertOk()
-            ->assertSee('Anchor harian belum dibuat (dijalankan otomatis pukul 23.55).')
-            ->assertSee('class="note"', false)
+            ->assertSee('Verifikasi Rantai')
+            ->assertDontSee('Anchor harian belum dibuat')
             ->assertDontSee('Anchor terakhir');
     }
 

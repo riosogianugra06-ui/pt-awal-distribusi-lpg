@@ -333,9 +333,6 @@
                                 Belum ada data pengambilan.
                             @endif
                         </div>
-                        <small class="mute" style="font-weight:400">
-                            Indeks dihitung otomatis setiap tanggal 1 dari pengambilan tiga bulan kalender sebelumnya.
-                        </small>
                     </div>
 
                     <label class="f">Frekuensi kirim/minggu
@@ -377,9 +374,6 @@
                                 @if ($errors->has('alasan') || old('alasan')) required @endif
                                 placeholder="Wajib bila frekuensi kirim atau penanda pangkalan besar berubah">{{ old('alasan') }}</textarea>
                             @error('alasan')<small class="bad">{{ $message }}</small>@enderror
-                            <small class="mute" style="font-weight:400">
-                                Perubahan frekuensi kirim atau penanda besar wajib disertai alasan dan dicatat pada audit log.
-                            </small>
                         </label>
                     </div>
                 @endif
@@ -509,9 +503,6 @@
                         </label>
                     </div>
 
-                    <p class="note">
-                        Armada yang dipegang diatur pada tab Armada. Kata sandi hanya wajib saat menambah supir baru.
-                    </p>
 
                     <div class="row" style="margin-bottom:0">
                         <button type="submit" class="btn">Simpan</button>
@@ -628,7 +619,6 @@
                                 @endforeach
                             </select>
                             @error('area')<small class="bad">{{ $message }}</small>@enderror
-                            <small class="mute" style="font-weight:400">Pilihan berasal dari area pangkalan aktif.</small>
                         </label>
 
                         <label class="f" style="min-width:240px">Supir
@@ -648,9 +638,6 @@
                                 @endforeach
                             </select>
                             @error('id_supir')<small class="bad">{{ $message }}</small>@enderror
-                            <small class="mute" style="font-weight:400">
-                                Hanya supir yang belum memegang armada; supir armada ini tetap tampil saat mengubah.
-                            </small>
                         </label>
 
                         <label class="f">Status
@@ -675,8 +662,7 @@
         @endif
     @elseif ($tabAktif === 'pengambilan')
         <p class="mute" style="margin-top:0">
-            Masukkan pengambilan tabung per pangkalan untuk bulan sebelum sistem dipakai.
-            Data ini menjadi dasar indeks otomatis bila bulan tersebut belum memiliki realisasi sistem.
+            Isi pengambilan tabung per pangkalan untuk bulan sebelum sistem dipakai.
         </p>
 
         @if (session('csv_errors'))
@@ -767,7 +753,6 @@
                 @csrf
                 <input type="hidden" name="_form" value="pengambilan">
                 <button type="submit" class="btn">Hitung indeks bulan ini</button>
-                <span class="mute">Menghitung ulang indeks bulan berjalan setelah pengambilan historis disimpan.</span>
             </form>
         @endif
     @endif

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -31,6 +32,33 @@ class ProfilKataSandiTest extends TestCase
         $user->refresh();
         $this->assertTrue(Hash::check('sandiBaru123', $user->password));
         $this->assertFalse(Hash::check('password', $user->password));
+    }
+
+    public function test_ganti_kata_sandi_mengakhiri_sesi_di_perangkat_lain(): void
+    {
+        $user = User::factory()->admin()->create(['status' => 'aktif']);
+        $lain = User::factory()->admin()->create(['status' => 'aktif']);
+
+        foreach ([['sesi-perangkat-lain', $user], ['sesi-pengguna-lain', $lain]] as [$id, $pemilikSesi]) {
+            DB::table('sessions')->insert([
+                'id' => $id,
+                'user_id' => $pemilikSesi->id_user,
+                'ip_address' => '127.0.0.1',
+                'user_agent' => 'PHPUnit',
+                'payload' => base64_encode(serialize([])),
+                'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $this->actingAs($user)->put(route('profil.kata-sandi'), [
+            'kata_sandi_lama' => 'password',
+            'kata_sandi_baru' => 'sandiBaru123',
+            'kata_sandi_baru_confirmation' => 'sandiBaru123',
+        ])->assertRedirect(route('profil.kata-sandi'));
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesi-perangkat-lain']);
+        $this->assertDatabaseHas('sessions', ['id' => 'sesi-pengguna-lain']);
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_kata_sandi_lama_salah_dan_sandi_baru_kurang_delapan_ditolak(): void

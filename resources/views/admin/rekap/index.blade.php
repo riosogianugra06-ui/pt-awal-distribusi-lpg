@@ -10,9 +10,6 @@
             ->translatedFormat('F Y');
     @endphp
 
-    <p class="mute" style="margin-top:0;margin-bottom:16px">
-        Pilih bulan lalu lihat atau unduh. Angka rekap sama dengan Penilaian Kinerja Pangkalan.
-    </p>
 
     @if ($errors->any())
         <div class="box bad" role="alert">
@@ -23,9 +20,6 @@
 
     <div class="card">
         <h2 style="margin:0;color:var(--navy)">Rekap per bulan</h2>
-        <p class="mute" style="margin-top:4px;margin-bottom:12px">
-            Bulan berjalan masih berjalan &mdash; angkanya bisa berubah sampai akhir bulan.
-        </p>
 
         <div class="tw">
             <table>
@@ -88,9 +82,5 @@
             </table>
         </div>
 
-        <p class="mute" style="margin-bottom:0;margin-top:10px;font-size:13px">
-            Berkas CSV memakai pemisah titik koma dan berisi kolom kode pangkalan, nama, area,
-            indeks bulan, hari kirim, kuota, realisasi, sisa, pengalihan, dan rasio ambil.
-        </p>
     </div>
 @endsection

@@ -188,7 +188,7 @@
             <div class="card" style="margin-top:16px;background:#f6f8fb">
                 <b style="color:var(--navy)">Tidak ada sisa untuk dialihkan</b>
                 <p class="mute" style="margin-bottom:0">
-                    Pilih pangkalan dengan sisa kuota lebih dari 0, atau pilih pangkalan penerima lain.
+                    Semua sisa kuota pada tanggal ini sudah dialihkan.
                 </p>
             </div>
         @endif

@@ -150,10 +150,6 @@
                 </table>
             </div>
 
-            <p class="note">
-                Urutan 1 adalah kunjungan pertama. Gunakan panah naik/turun untuk mengatur urutan,
-                lalu tekan Simpan Urutan.
-            </p>
 
             <div class="row" style="margin-top:14px">
                 <button type="submit" class="btn">Simpan Urutan</button>
@@ -162,11 +158,6 @@
                 @endif
             </div>
 
-            <p class="note">
-                Rute dibentuk otomatis dari hasil pembagian kuota. Status WhatsApp diperbarui otomatis
-                tiap 10 detik selama ada pesan Menunggu. Jadwal yang sudah punya realisasi atau
-                notifikasi terkirim tidak diubah saat pembagian berikutnya.
-            </p>
         </form>
 
         @foreach ($rute as $jadwal)

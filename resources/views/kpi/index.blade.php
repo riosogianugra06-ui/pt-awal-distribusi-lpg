@@ -33,13 +33,9 @@
             ? round(($ringkasan['terkirim'] / $ringkasan['kuota_terjadwal']) * 100, 1)
             : null;
 
-        $totalRealisasiArea = (int) $per_area->sum(static fn (array $baris): int => $baris['terkirim']);
         $maksRealisasiArea = max(1, (int) $per_area->max(static fn (array $baris): int => $baris['terkirim']));
     @endphp
 
-    <p class="mute" style="margin-top:0;margin-bottom:16px">
-        Pemantauan distribusi dan pengambilan kuota setiap pangkalan. Hanya data, tanpa skor atau peringkat otomatis.
-    </p>
 
     @if ($errors->any())
         <div class="box bad" role="alert">
@@ -87,12 +83,10 @@
         <div class="stat">
             <span>Kuota terjadwal</span>
             <b>{{ number_format($ringkasan['kuota_terjadwal'], 0, ',', '.') }}</b>
-            <small class="mute">Tabung yang memiliki jadwal pada periode</small>
         </div>
         <div class="stat">
             <span>Realisasi</span>
             <b>{{ number_format($ringkasan['terkirim'], 0, ',', '.') }}</b>
-            <small class="mute">Tabung terkirim dan dikonfirmasi</small>
         </div>
         <div class="stat">
             <span>Rasio ambil keseluruhan</span>
@@ -103,7 +97,6 @@
                     {{ number_format($rasioKeseluruhan, 1, ',', '.') }}%
                 @endif
             </b>
-            <small class="mute">Realisasi &divide; kuota terjadwal</small>
         </div>
         <div class="stat">
             <span>Pengalihan</span>
@@ -127,9 +120,6 @@
                         $lebarArea = $maksRealisasiArea > 0
                             ? ($baris['terkirim'] / $maksRealisasiArea) * 100
                             : 0;
-                        $persenArea = $totalRealisasiArea > 0
-                            ? ($baris['terkirim'] / $totalRealisasiArea) * 100
-                            : 0;
                     @endphp
                     <div class="kpi-area-item">
                         <b>{{ $baris['area'] }}</b>
@@ -138,7 +128,7 @@
                             aria-label="Realisasi {{ $baris['area'] }} sebesar {{ number_format($baris['terkirim'], 0, ',', '.') }} tabung">
                             <span class="kpi-bar-fill" style="width: {{ number_format($lebarArea, 2, '.', '') }}%"></span>
                         </div>
-                        <small>{{ number_format($baris['terkirim'], 0, ',', '.') }} tabung &middot; {{ number_format($persenArea, 0, ',', '.') }}%</small>
+                        <small>{{ number_format($baris['terkirim'], 0, ',', '.') }} tabung</small>
                     </div>
                 @endforeach
             </div>
@@ -150,7 +140,6 @@
             <b style="color:var(--navy)">Kinerja per pangkalan</b>
             <small class="mute">
                 {{ $hariRasio }} hari terakhir s.d. {{ $sampai->translatedFormat('j F Y') }}
-                &middot; indeks otomatis ({{ $bulanIndeks }} bulan sebelumnya)
             </small>
         </div>
 
@@ -192,7 +181,7 @@
                     <th class="c">Realisasi</th>
                     <th class="c">Tidak diambil</th>
                     <th>Rasio ambil</th>
-                    <th class="c">Hari penuh</th>
+                    <th class="c" title="Hari kirim yang kuotanya diambil seluruhnya, dari {{ $hariRasio }} hari terakhir">Hari penuh</th>
                     <th class="c">Indeks</th>
                     <th class="c">Batas</th>
                 </tr>
@@ -268,15 +257,4 @@
         @endif
     </div>
 
-    <p class="note">
-        Kartu ringkasan mengikuti periode filter. Rasio ambil = realisasi &divide; kuota pada {{ $hariRasio }} hari terakhir.
-        Hari penuh = jumlah hari kirim dengan sisa kuota nol, ditampilkan sebagai x/y hari kirim. Tidak diambil = kuota
-        yang tidak diambil pangkalan (sisanya dialihkan ke pangkalan lain). Indeks dihitung otomatis setiap tanggal 1
-        dari {{ $bulanIndeks }} bulan terakhir dan dipakai RBR sebagai dasar usulan kuota; admin tetap dapat menyesuaikan
-        usulan di halaman Pembagian Kuota. Status &ldquo;Lewat&rdquo; = ada hari dengan (terkirim + pengalihan
-        masuk) &gt; {{ number_format($batasHarian, 0, ',', '.') }} tabung atau bulan &gt;
-        {{ number_format($batasBulanan, 0, ',', '.') }} tabung. Sumber indeks: realisasi berstatus
-        dikonfirmasi/dikoreksi, atau data Pengambilan Awal bila bulan tersebut belum punya realisasi sistem.
-        Hanya data, bukan skor atau peringkat otomatis.
-    </p>
 @endsection

@@ -67,10 +67,6 @@
     </table>
 </div>
 
-<p class="note">
-    Koreksi wajib disertai alasan. Sisa dihitung ulang dari kuota terjadwal dan tidak boleh
-    lebih kecil dari jumlah yang sudah dialihkan.
-</p>
 
 @foreach ($daftarRealisasi as $realisasi)
     @php

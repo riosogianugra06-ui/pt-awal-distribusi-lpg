@@ -10,9 +10,6 @@
     @endphp
 
     <div class="ringkasan-atas">
-        <p class="mute">
-            Ikuti langkah dari kiri ke kanan. Langkah yang perlu dikerjakan sekarang diberi bingkai tebal.
-        </p>
         <div class="ringkasan-tanggal">
             <b>{{ $hari->translatedFormat('l, j F Y') }}</b>
             @if ($ringkasan['hari_kirim'])
@@ -53,7 +50,6 @@
     <div class="ringkasan-bawah">
         <div class="card">
             <h2 class="ringkasan-h2">Perlu perhatian</h2>
-            <p class="mute ringkasan-sub">Hal yang perlu ditindaklanjuti dari hari ini dan 7 hari terakhir.</p>
 
             @forelse ($ringkasan['perhatian'] as $item)
                 <div class="ringkasan-perhatian">
@@ -71,7 +67,6 @@
 
         <div class="card">
             <h2 class="ringkasan-h2">Bulan ini ({{ $hari->translatedFormat('F Y') }})</h2>
-            <p class="mute ringkasan-sub">Angka sama dengan Kinerja Pangkalan dan Rekap Bulanan.</p>
 
             @if ($bulan !== null && $bulan['ada_data'])
                 <div class="ringkasan-mini">
@@ -89,9 +84,4 @@
         </div>
     </div>
 
-    @if ($jumlahPangkalanAktif > 0)
-        <p class="note">Saat ini terdapat {{ $angka($jumlahPangkalanAktif) }} pangkalan aktif di {{ $jumlahArea }} area. Kelola datanya melalui menu Data Master.</p>
-    @else
-        <p class="note">Belum ada data pangkalan. Tambahkan melalui menu Data Master.</p>
-    @endif
 @endsection

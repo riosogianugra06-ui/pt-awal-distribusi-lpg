@@ -32,8 +32,7 @@ class KpiTampilanTest extends KpiTestCase
             ->get(route('kpi.index', $parameter))
             ->assertOk()
             ->assertSee('Penilaian Kinerja Pangkalan')
-            ->assertSee('Pemantauan distribusi dan pengambilan kuota setiap pangkalan.')
-            ->assertSee('Hanya data, tanpa skor atau peringkat otomatis.')
+            ->assertDontSee('Hanya data, tanpa skor atau peringkat otomatis.')
             ->assertSee('PKL-001')
             ->assertDontSee('KPI Dashboard');
 
@@ -346,7 +345,7 @@ class KpiTampilanTest extends KpiTestCase
             ->assertSee('Kinerja per pangkalan')
             ->assertSee('Realisasi per area')
             ->assertSee('30 hari terakhir s.d. 31 Oktober 2026')
-            ->assertSee('indeks otomatis (3 bulan sebelumnya)')
+            ->assertDontSee('indeks otomatis (3 bulan sebelumnya)')
             ->assertSee('kpi-bar-fill', false);
 
         $this->assertLessThan(3.0, $durasi, 'Halaman kinerja pangkalan harus tampil kurang dari 3 detik.');

@@ -3,10 +3,6 @@
 @section('judul', 'Pembagian Kuota ke Pangkalan')
 
 @section('content')
-    <div class="tags">
-        <span class="tag">RBR R1&ndash;R6</span>
-    </div>
-
     @if ($daftar->isEmpty())
         <x-box tipe="warn" judul="Belum ada SA aktif yang bisa dibagi">
             Input Surat Alokasi terlebih dahulu, lalu kembali ke halaman ini untuk membagi kuota ke pangkalan.
@@ -149,7 +145,7 @@
                             </td>
                             <td class="c">{{ $b['area'] }}</td>
                             <td class="c">
-                                {{ $b['indeks'] === null ? '–' : number_format((float) $b['indeks'] * 100, 3, ',', '.').'%' }}
+                                {{ $b['indeks'] === null ? '–' : number_format((float) $b['indeks'], 6, ',', '.') }}
                             </td>
                             <td class="c">
                                 {{ $b['jatah'] === null ? '–' : number_format($b['jatah'], 0, ',', '.') }}
@@ -188,11 +184,6 @@
                 </table>
             </div>
 
-            <p class="note">
-                Usulan awal = ROUND(indeks &times; SA minggu) &divide; frekuensi kirim, dibulatkan ke bawah kelipatan 5.
-                Admin dapat mengubahnya dengan alasan. RBR pangkalan biasa: maks. 125/hari dan 2.900/bulan;
-                pangkalan besar tidak dipotong. Potongan menjadi &ldquo;belum terbagi&rdquo;.
-            </p>
 
             <div id="kotak-alasan" class="box warn" @if (! $pratinjau->perluAlasan) hidden @endif>
                 <div>
@@ -227,9 +218,6 @@
                 @endif
             </div>
 
-            <p class="note">
-                Perubahan angka oleh Admin wajib diberi alasan dan tercatat pada audit log.
-            </p>
         </form>
     @endif
 @endsection

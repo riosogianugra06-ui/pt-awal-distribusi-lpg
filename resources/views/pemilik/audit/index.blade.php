@@ -34,7 +34,6 @@
             @if ($hasilVerifikasi['valid'] ?? false)
                 <div class="box ok" role="status">
                     <div>Rantai valid: seluruh {{ (int) ($hasilVerifikasi['count'] ?? 0) }} catatan cocok.</div>
-                    <small>Hash tiap baris dihitung dari isi baris dan hash baris sebelumnya.</small>
                 </div>
             @else
                 <div class="box bad" role="alert">
@@ -44,14 +43,6 @@
             @endif
         @endif
 
-        @if ($anchor !== null)
-            <div class="box" role="status" style="background:var(--soft);border-color:var(--line);color:var(--navy)">
-                <div>Anchor terakhir</div>
-                <small class="hash">{{ $anchor }}</small>
-            </div>
-        @else
-            <p class="note">Anchor harian belum dibuat (dijalankan otomatis pukul 23.55).</p>
-        @endif
 
         <form method="GET" action="{{ route('pemilik.audit.index') }}" class="row" style="margin-bottom:14px">
             <label class="f">Tanggal
@@ -158,10 +149,5 @@
             @endif
         </div>
 
-        <p class="note">
-            Hash tiap baris = HMAC-SHA256(kunci rahasia, isi baris + hash baris sebelumnya). Perubahan,
-            penghapusan, atau penyisipan baris memutus rantai dan terdeteksi pada baris pertama yang tidak
-            cocok. Audit log hanya mendeteksi perubahan, tidak mencegahnya. Halaman ini hanya untuk Pemilik.
-        </p>
     </div>
 @endsection

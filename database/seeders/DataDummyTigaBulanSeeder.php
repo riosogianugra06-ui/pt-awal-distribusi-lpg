@@ -920,6 +920,13 @@ class DataDummyTigaBulanSeeder extends Seeder
     {
         $bulan = substr($ymd, 0, 7);
 
+        // Pengalihan dicatat sore hari setelah semua realisasi masuk (10.00–16.59),
+        // lalu WA tambahan kuota terkirim satu menit kemudian. Dua mt_rand() tetap
+        // dipanggil dengan urutan yang sama agar data acak lain tidak bergeser.
+        mt_rand(8, 9);
+        $waktuAlih = Carbon::parse($ymd)->setTime(17, mt_rand(0, 59));
+        $waktuWa = $waktuAlih->copy()->addMinute();
+
         $idPengalihan = DB::table('pengalihan')->insertGetId([
             'id_realisasi' => $idRealisasi,
             'id_pangkalan_tujuan' => $idTujuan,
@@ -927,8 +934,8 @@ class DataDummyTigaBulanSeeder extends Seeder
             'tanggal' => $ymd,
             'keterangan' => 'Pengalihan sisa kuota',
             'id_user' => $this->admin->id_user,
-            'created_at' => now(),
-            'updated_at' => now(),
+            'created_at' => $waktuAlih->toDateTimeString(),
+            'updated_at' => $waktuAlih->toDateTimeString(),
         ], 'id_pengalihan');
 
         $this->masukTanggal[$ymd][$idTujuan] = ($this->masukTanggal[$ymd][$idTujuan] ?? 0) + $jumlah;
@@ -946,7 +953,7 @@ class DataDummyTigaBulanSeeder extends Seeder
                 $penerima['kode']
             ),
             'status_kirim' => 'terkirim',
-            'waktu_kirim' => sprintf('%s %02d:%02d:00', $ymd, mt_rand(8, 9), mt_rand(0, 59)),
+            'waktu_kirim' => $waktuWa->toDateTimeString(),
             'nomor_tujuan' => $this->nomorWa($idTujuan),
             'id_jadwal' => null,
             'id_pengalihan' => $idPengalihan,

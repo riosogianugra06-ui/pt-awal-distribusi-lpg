@@ -132,11 +132,6 @@
         </table>
     </div>
 
-    <p class="note">
-        SA tidak direvisi, hanya ditambah. Perubahan jumlah pada satu tanggal wajib disertai alasan dan
-        dicatat pada audit log (nilai lama, nilai baru, alasan). Total pada dokumen SA ikut berubah
-        sebesar selisihnya.
-    </p>
 
     <div class="row" style="margin-top:14px">
         <a class="btn sec" href="{{ route('admin.sa.index') }}">Kembali ke daftar SA</a>

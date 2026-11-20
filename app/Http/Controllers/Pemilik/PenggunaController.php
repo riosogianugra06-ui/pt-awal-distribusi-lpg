@@ -38,6 +38,8 @@ class PenggunaController extends Controller
 
     public function aktifkan(Request $request, User $pengguna): RedirectResponse
     {
+        $this->pastikanAkunAdmin($pengguna);
+
         $this->service->ubahStatus($request->user(), $pengguna, 'aktif', $request->input('alasan'));
 
         return redirect()->route('pemilik.pengguna.index')->with('status', 'Akun diaktifkan.');
@@ -49,6 +51,8 @@ class PenggunaController extends Controller
             abort(403, 'Anda tidak dapat menonaktifkan akun sendiri.');
         }
 
+        $this->pastikanAkunAdmin($pengguna);
+
         $this->service->ubahStatus($request->user(), $pengguna, 'nonaktif', $request->input('alasan'));
 
         return redirect()->route('pemilik.pengguna.index')->with('status', 'Akun dinonaktifkan.');
@@ -56,9 +60,23 @@ class PenggunaController extends Controller
 
     public function reset(Request $request, User $pengguna): RedirectResponse
     {
+        $this->pastikanAkunAdmin($pengguna);
+
         $pass = $this->service->resetKataSandi($request->user(), $pengguna, $request->input('alasan'));
 
         return redirect()->route('pemilik.pengguna.index')->with('status', 'Kata sandi berhasil direset.')
             ->with('password_sementara', $pass);
+    }
+
+    /**
+     * Menu Pengguna hanya mengelola akun admin. Akun pemilik lain dan supir
+     * (dikelola admin di Data Master) diperlakukan seolah tidak ada, agar
+     * pemilik tidak bisa mereset sandi atau menonaktifkan akun di luar menu ini.
+     */
+    private function pastikanAkunAdmin(User $pengguna): void
+    {
+        if ($pengguna->role !== 'admin') {
+            abort(404);
+        }
     }
 }

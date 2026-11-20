@@ -22,9 +22,6 @@
         <a class="btn sm" style="margin-left:auto" href="{{ route('admin.rekap.unduh', ['bulan' => $bulan]) }}">&#11015; Unduh CSV</a>
     </div>
 
-    @if ($berjalan)
-        <p class="mute" style="margin-top:0">Bulan ini masih berjalan &mdash; angkanya bisa berubah sampai akhir bulan.</p>
-    @endif
 
     <div class="tw">
         <table>

@@ -5,9 +5,6 @@
 @section('content')
     <div class="card">
         <h2 style="margin-top:0;color:var(--navy)">Notifikasi Sisa Kuota</h2>
-        <p class="note" style="margin-top:0">
-            Notifikasi dari konfirmasi realisasi supir. Membuka halaman ini menandai seluruh notifikasi sebagai sudah dibaca.
-        </p>
 
         @forelse ($notifikasi as $item)
             @php

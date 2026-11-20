@@ -88,6 +88,21 @@ class LoginTest extends TestCase
         $response->assertStatus(429);
     }
 
+    public function test_satu_ip_dibatasi_20_percobaan_per_menit_walau_username_berbeda(): void
+    {
+        for ($i = 1; $i <= 20; $i++) {
+            $this->post('/login', [
+                'username' => 'tebak'.$i,
+                'password' => 'salah',
+            ])->assertStatus(302);
+        }
+
+        $this->post('/login', [
+            'username' => 'tebak21',
+            'password' => 'salah',
+        ])->assertStatus(429);
+    }
+
     public function test_logout_mengakhiri_sesi(): void
     {
         $user = User::factory()->admin()->create();

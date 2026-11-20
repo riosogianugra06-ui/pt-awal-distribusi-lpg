@@ -8,9 +8,6 @@
         $desimal = static fn (float $nilai, int $digit): string => str_replace('.', ',', sprintf('%.'.$digit.'f', $nilai));
     @endphp
 
-    <p class="note" style="margin-top:0">
-        F(t+1) = &alpha;&middot;X(t) + (1 &minus; &alpha;)&middot;F(t), dengan F(1) = X(1).
-    </p>
 
     <form method="GET" action="{{ route('prediksi.index') }}" class="row">
         <label class="f" for="pangkalan">Pangkalan
@@ -200,9 +197,5 @@
             </div>
         </div>
 
-        <p class="note">
-            Data contoh berasal dari realisasi dan pengalihan masuk. Nilai aktual X(t) adalah jumlah tabung
-            per periode yang sudah selesai.
-        </p>
     @endif
 @endsection

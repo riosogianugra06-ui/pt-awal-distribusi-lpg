@@ -52,9 +52,6 @@
             @endif
 
             <div class="big" style="margin-top:20px;">
-                <p class="note">
-                    Rute dan kuota hanya milik supir yang masuk.
-                </p>
             </div>
         </div>
     </div>

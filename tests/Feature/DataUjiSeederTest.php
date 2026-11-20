@@ -295,6 +295,12 @@ class DataUjiSeederTest extends TestCase
             ->count();
         $this->assertSame(0, $kuotaBerubahSetelahWa, 'Kuota data uji tidak boleh tampak berubah setelah WA jadwal terkirim.');
 
+        $pengalihanBukanTanggalnya = DB::table('pengalihan')
+            ->get(['tanggal', 'created_at'])
+            ->filter(static fn ($baris): bool => substr((string) $baris->created_at, 0, 10) !== substr((string) $baris->tanggal, 0, 10))
+            ->count();
+        $this->assertSame(0, $pengalihanBukanTanggalnya, 'Waktu pengalihan data uji harus pada tanggal pengalihannya.');
+
         $totalDialihkan = (int) DB::table('pengalihan')->sum('jumlah_dialihkan');
         $terbesar = (int) DB::table('pengalihan')
             ->selectRaw('SUM(jumlah_dialihkan) as total')

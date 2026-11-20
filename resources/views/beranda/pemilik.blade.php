@@ -11,13 +11,13 @@
     </div>
     <div class="steps">
         <button type="button" data-href="{{ Route::has('kpi.index') ? route('kpi.index') : '#' }}" class="menu-side">
-            <b>Kinerja Pangkalan</b><small>Rasio ambil, hari penuh, indeks, status batas.</small>
+            <b>Kinerja Pangkalan</b><small>Pantau pengambilan kuota tiap pangkalan.</small>
         </button>
         <button type="button" data-href="{{ Route::has('prediksi.index') ? route('prediksi.index') : '#' }}" class="menu-side">
-            <b>Prediksi Kebutuhan</b><small>SES dan MAPE sebagai referensi.</small>
+            <b>Prediksi Kebutuhan</b><small>Perkiraan kebutuhan tabung.</small>
         </button>
         <button type="button" data-href="{{ Route::has('pemilik.audit.index') ? route('pemilik.audit.index') : '#' }}" class="menu-side">
-            <b>Audit Log</b><small>Telusuri perubahan dan verifikasi rantai.</small>
+            <b>Audit Log</b><small>Riwayat perubahan data.</small>
         </button>
     </div>
 @endsection

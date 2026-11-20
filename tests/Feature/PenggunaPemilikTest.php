@@ -90,6 +90,34 @@ class PenggunaPemilikTest extends TestCase
         $this->assertDatabaseHas('users', ['id_user' => $pemilik->id_user, 'status' => 'aktif']);
     }
 
+    public function test_pemilik_tidak_bisa_mengelola_akun_pemilik_lain_atau_supir(): void
+    {
+        $pemilik = User::factory()->create(['role' => 'pemilik', 'status' => 'aktif']);
+        $pemilikLain = User::factory()->create(['role' => 'pemilik', 'status' => 'aktif']);
+        $supir = User::factory()->create(['role' => 'supir', 'status' => 'aktif']);
+        $hashLama = $pemilikLain->password;
+
+        foreach ([$pemilikLain, $supir] as $target) {
+            $this->actingAs($pemilik)
+                ->post(route('pemilik.pengguna.reset', $target), ['alasan' => 'uji'])
+                ->assertNotFound()
+                ->assertSessionMissing('password_sementara');
+
+            $this->actingAs($pemilik)
+                ->post(route('pemilik.pengguna.nonaktifkan', $target), ['alasan' => 'uji'])
+                ->assertNotFound();
+
+            $this->actingAs($pemilik)
+                ->post(route('pemilik.pengguna.aktifkan', $target))
+                ->assertNotFound();
+
+            $this->assertDatabaseHas('users', ['id_user' => $target->id_user, 'status' => 'aktif']);
+        }
+
+        $this->assertSame($hashLama, $pemilikLain->fresh()->password);
+        $this->assertSame(0, DB::table('audit_logs')->where('tabel_terkait', 'users')->count());
+    }
+
     public function test_halaman_pengguna_memuat_konfirmasi_nonaktifkan_dan_reset(): void
     {
         $pemilik = User::factory()->create(['role' => 'pemilik', 'status' => 'aktif']);

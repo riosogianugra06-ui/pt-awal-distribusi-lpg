@@ -178,7 +178,7 @@ class PrediksiTest extends TestCase
         $response->assertSee('Sangat baik');
         $response->assertSee('Hitung Prediksi');
         $response->assertSee('Pakai &alpha; terbaik', false);
-        $response->assertSee('F(t+1)', false);
+        $response->assertDontSee('F(t+1)', false);
         $response->assertSee('<svg', false);
         $response->assertSee('class="legend"', false);
     }

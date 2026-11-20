@@ -168,12 +168,7 @@
         </div>
 
         <p class="note">
-            Jumlah pada SA adalah total untuk agen per tanggal, bukan per pangkalan. SA terbit mingguan,
-            tidak direvisi (hanya ditambah). Tanggal Minggu tidak tercantum pada SA; hari libur mengikuti
-            angka pada SA (0). Jumlah per tanggal maksimal {{ number_format($maksHarian, 0, ',', '.') }} tabung.
-        </p>
-        <p class="note">
-            Tombol Simpan SA nonaktif selama total yang dihitung sistem belum sama dengan total pada dokumen SA.
+            Simpan SA aktif setelah total dihitung sistem sama dengan total pada dokumen SA.
         </p>
     </form>
 @endsection
