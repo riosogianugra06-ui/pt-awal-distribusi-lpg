@@ -200,7 +200,7 @@ class AuditLogPemilikTest extends TestCase
             ->assertSee('id="audit-5" class="sel"', false);
     }
 
-    public function test_perubahan_frekuensi_lewat_admin_tampil_di_audit_dan_alasan_ter_escape(): void
+    public function test_perubahan_penanda_besar_lewat_admin_tampil_di_audit_dan_alasan_ter_escape(): void
     {
         $pangkalan = Pangkalan::create([
             'kode_pangkalan' => 'PKL-001',
@@ -215,7 +215,7 @@ class AuditLogPemilikTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $alasan = 'Koreksi frekuensi <script>alert(1)</script>';
+        $alasan = 'Koreksi penanda <script>alert(1)</script>';
 
         $this->actingAs($this->admin)
             ->put(route('admin.pangkalan.update', $pangkalan), [
@@ -226,8 +226,7 @@ class AuditLogPemilikTest extends TestCase
                 'no_wa' => '6281234567890',
                 'kontrak_bulanan' => 800,
                 'indeks' => '0,005000',
-                'frekuensi_kirim' => 3,
-                'pangkalan_besar' => 0,
+                'pangkalan_besar' => 1,
                 'status' => 'aktif',
                 'alasan' => $alasan,
             ])
@@ -238,11 +237,12 @@ class AuditLogPemilikTest extends TestCase
             ->assertOk()
             ->assertSee('Pangkalan')
             ->assertSee('Ubah')
-            ->assertSee('Frekuensi kirim: 2 → 3')
+            ->assertSee('Pangkalan besar: Tidak → Ya')
+            ->assertDontSee('Frekuensi kirim:')
             ->assertDontSee('Kode pangkalan:')
             ->assertDontSee('Indeks:')
-            ->assertSee('Koreksi frekuensi &lt;script&gt;alert(1)&lt;/script&gt;', false)
-            ->assertDontSee('Koreksi frekuensi <script>alert(1)</script>', false);
+            ->assertSee('Koreksi penanda &lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('Koreksi penanda <script>alert(1)</script>', false);
     }
 
     public function test_filter_tanggal_pengguna_dan_tabel_bekerja(): void

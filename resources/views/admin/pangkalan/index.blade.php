@@ -335,17 +335,23 @@
                         </div>
                     </div>
 
-                    <label class="f">Frekuensi kirim/minggu
-                        <select name="frekuensi_kirim" id="p-frekuensi">
-                            @for ($i = 1; $i <= 7; $i++)
-                                <option value="{{ $i }}"
-                                    @selected((int) old('frekuensi_kirim', $pangkalanForm?->frekuensi_kirim ?? 2) === $i)>
-                                    {{ $i }}
-                                </option>
-                            @endfor
-                        </select>
-                        @error('frekuensi_kirim')<small class="bad">{{ $message }}</small>@enderror
-                    </label>
+                    @if ($pangkalanForm === null)
+                        <label class="f">Frekuensi kirim/minggu
+                            <select name="frekuensi_kirim" id="p-frekuensi">
+                                @for ($i = 1; $i <= 7; $i++)
+                                    <option value="{{ $i }}" @selected((int) old('frekuensi_kirim', 2) === $i)>{{ $i }}</option>
+                                @endfor
+                            </select>
+                            @error('frekuensi_kirim')<small class="bad">{{ $message }}</small>@enderror
+                        </label>
+                    @else
+                        <div class="f">Frekuensi kirim/minggu (otomatis)
+                            <div class="note" style="margin:0;font-weight:400">
+                                <b>{{ (int) $pangkalanForm->frekuensi_kirim }} kali</b>
+                                <small class="mute">(dihitung ulang setiap SA baru disimpan)</small>
+                            </div>
+                        </div>
+                    @endif
 
                     <label class="f">Status
                         <select name="status">
@@ -372,7 +378,7 @@
                         <label class="f" style="margin-top:8px">Alasan
                             <textarea name="alasan" id="p-alasan" rows="2"
                                 @if ($errors->has('alasan') || old('alasan')) required @endif
-                                placeholder="Wajib bila frekuensi kirim atau penanda pangkalan besar berubah">{{ old('alasan') }}</textarea>
+                                placeholder="Wajib bila penanda pangkalan besar berubah">{{ old('alasan') }}</textarea>
                             @error('alasan')<small class="bad">{{ $message }}</small>@enderror
                         </label>
                     </div>

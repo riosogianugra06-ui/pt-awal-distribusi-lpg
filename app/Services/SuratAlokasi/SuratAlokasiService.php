@@ -7,6 +7,7 @@ use App\Models\SaHarian;
 use App\Models\SuratAlokasi;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Kuota\FrekuensiService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -19,8 +20,22 @@ use InvalidArgumentException;
  */
 class SuratAlokasiService
 {
-    public function __construct(private AuditLogger $auditLogger)
+    /** @var array{berubah:int, dihitung:int, dilewati:string|null, pesan:string}|null */
+    private ?array $hasilFrekuensi = null;
+
+    public function __construct(
+        private AuditLogger $auditLogger,
+        private FrekuensiService $frekuensiService,
+    ) {}
+
+    /**
+     * Ringkasan perhitungan frekuensi otomatis dari pemanggilan simpan() terakhir.
+     *
+     * @return array{berubah:int, dihitung:int, dilewati:string|null, pesan:string}|null
+     */
+    public function hasilFrekuensiTerakhir(): ?array
     {
+        return $this->hasilFrekuensi;
     }
 
     /**
@@ -63,6 +78,16 @@ class SuratAlokasiService
                 ],
                 null
             );
+
+            // Frekuensi kirim dihitung ulang setiap SA baru disimpan, dari SA basis
+            // (SA terakhir yang sudah selesai). Satu transaksi dengan penyimpanan SA.
+            $hasil = $this->frekuensiService->terapkan($sa, $actor);
+            $this->hasilFrekuensi = [
+                'berubah' => $hasil['berubah'],
+                'dihitung' => $hasil['dihitung'],
+                'dilewati' => $hasil['dilewati'],
+                'pesan' => $hasil['pesan'],
+            ];
 
             return $sa;
         });

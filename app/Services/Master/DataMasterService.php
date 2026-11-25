@@ -29,7 +29,7 @@ class DataMasterService
 
             $perluAlasan = ! $isNew && $this->perluAlasanPangkalan($lama, $pangkalan);
             if ($perluAlasan && empty($data['alasan'])) {
-                throw new \InvalidArgumentException('Alasan wajib diisi untuk perubahan frekuensi kirim atau penanda pangkalan besar.');
+                throw new \InvalidArgumentException('Alasan wajib diisi untuk perubahan penanda pangkalan besar.');
             }
 
             $pangkalan->save();
@@ -63,7 +63,11 @@ class DataMasterService
         if (array_key_exists('kontrak_bulanan', $data)) {
             $pangkalan->kontrak_bulanan = $data['kontrak_bulanan'] === null ? null : (int) $data['kontrak_bulanan'];
         }
-        $pangkalan->frekuensi_kirim = (int) $data['frekuensi_kirim'];
+        // Frekuensi kirim hanya diisi saat Tambah. Setelah itu dihitung otomatis setiap
+        // SA baru disimpan (FrekuensiService), jadi nilai dari form Ubah diabaikan.
+        if (! $pangkalan->exists) {
+            $pangkalan->frekuensi_kirim = (int) $data['frekuensi_kirim'];
+        }
         if (array_key_exists('pangkalan_besar', $data)) {
             $pangkalan->pangkalan_besar = (bool) $data['pangkalan_besar'];
         }
@@ -80,9 +84,7 @@ class DataMasterService
         if ($lama === null) {
             return false;
         }
-        if ((int) ($lama['frekuensi_kirim'] ?? 0) !== (int) $baru->frekuensi_kirim) {
-            return true;
-        }
+        // Frekuensi kirim tidak lagi diubah lewat form, jadi hanya penanda besar yang wajib beralasan.
         $lamaPbBool = filter_var($lama['pangkalan_besar'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if ($lamaPbBool !== (bool) $baru->pangkalan_besar) {
             return true;

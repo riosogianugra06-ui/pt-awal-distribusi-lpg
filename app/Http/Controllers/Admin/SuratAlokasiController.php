@@ -68,10 +68,16 @@ class SuratAlokasiController extends Controller
     public function store(StoreSuratAlokasiRequest $request): RedirectResponse
     {
         $sa = $this->service->simpan($request->user(), $request->validated());
+        $frekuensi = $this->service->hasilFrekuensiTerakhir();
+
+        $pesan = 'SA '.$sa->nomor_sa.' berhasil disimpan dan dicatat pada audit log.';
+        if ($frekuensi !== null && $frekuensi['dilewati'] === null) {
+            $pesan .= ' Frekuensi kirim diperbarui untuk '.$frekuensi['berubah'].' pangkalan.';
+        }
 
         return redirect()
             ->route('admin.sa.show', $sa)
-            ->with('status', 'SA '.$sa->nomor_sa.' berhasil disimpan dan dicatat pada audit log.');
+            ->with('status', $pesan);
     }
 
     /** Detail SA + aksi tambah jumlah per tanggal. */

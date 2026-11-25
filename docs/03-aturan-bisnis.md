@@ -49,6 +49,36 @@ return [
 - RBR memakai indeks bulan tanggal SA. Bila belum ada baris `indeks_bulanan` untuk bulan itu, indeks lama di
   `pangkalan.indeks` dipakai sebagai fallback kompatibilitas data.
 
+### 2b. Frekuensi kirim otomatis
+
+Frekuensi kirim per minggu tiap pangkalan dihitung ulang **setiap kali SA baru disimpan**
+(`SuratAlokasiService::simpan()`, satu transaksi dengan penyimpanan SA).
+
+- **SA basis** = satu dokumen SA terakhir yang `periode_akhir`-nya sebelum `periode_awal` SA baru dan sudah lewat
+  (≤ hari ini).
+- **Hari kerja SA basis** = jumlah hari Senin–Sabtu pada periode SA basis.
+- **Hari kirim** = jumlah tanggal berbeda pada SA basis (jadwal dari kuota SA basis) dengan
+  `realisasi.tabung_terkirim > 0`.
+- **Rumus**: frekuensi = hari kirim bila hari kerja ≤ 7; selain itu `round(hari kirim × 6 ÷ hari kerja)`.
+  Dibulatkan ke terdekat (0,5 ke atas), lalu dijepit 1–7.
+
+| SA basis (hari kerja) | Hari kirim | Hitungan | Frekuensi |
+|---|---|---|---|
+| 6 (normal) | 3 | apa adanya | 3 |
+| 6 (normal) | 2 | apa adanya | 2 |
+| 7 (mis. 1–8/8) | 3 | apa adanya | 3 |
+| 7 | 2 | apa adanya | 2 |
+| 12 (SA 2 minggu) | 6 | 6 × 6 ÷ 12 = 3 | 3 |
+| 12 | 9 | 9 × 6 ÷ 12 = 4,5 → 5 | 5 |
+
+- **Nilai lama dipertahankan** bila: belum ada SA basis; hari kerja SA basis < 3 (periode terlalu pendek);
+  pangkalan tidak punya kiriman pada SA basis; atau ada jadwal pangkalan pada SA basis yang belum punya realisasi.
+- **Audit**: hanya pangkalan yang berubah, dengan alasan `Frekuensi otomatis dari SA 26–31/10 (2026)`.
+- **Data Master**: frekuensi diisi sekali saat Tambah pangkalan; saat Ubah hanya ditampilkan (read-only) dan tidak
+  lagi termasuk perubahan yang wajib beralasan.
+- **Command**: `php artisan frekuensi:lihat --sa=<id>` (pratinjau tanpa menyimpan) dan
+  `php artisan frekuensi:hitung --sa=<id> [--kering]` (hitung ulang manual; `--kering` = tanpa menyimpan).
+
 ## 3. Aturan RBR R1–R9
 
 Urutan pemeriksaan untuk pembagian kuota: **R1 → R2 → R3 → R4 → R5 → R6**. R7–R9 untuk realisasi dan pengalihan.

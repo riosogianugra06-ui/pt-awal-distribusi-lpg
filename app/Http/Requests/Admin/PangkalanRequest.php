@@ -20,6 +20,12 @@ class PangkalanRequest extends FormRequest
         $pangkalan = $this->route('pangkalan');
         $id = is_object($pangkalan) ? $pangkalan->getKey() : $pangkalan;
 
+        // Frekuensi kirim diisi sekali saat Tambah. Saat Ubah kolom ini tidak dikirim
+        // (dihitung otomatis setiap SA baru, docs/03 bagian 2b) dan diabaikan di server.
+        $frekuensiRule = $id === null
+            ? ['required', 'integer', 'between:1,7']
+            : ['nullable', 'integer', 'between:1,7'];
+
         return [
             'kode_pangkalan' => ['required', 'string', 'max:10', 'regex:/^PKL-[0-9]{3}$/', Rule::unique('pangkalan', 'kode_pangkalan')->ignore($id, 'id_pangkalan')],
             'nama_pangkalan' => ['required', 'string', 'max:150'],
@@ -27,7 +33,7 @@ class PangkalanRequest extends FormRequest
             'area' => ['required', 'string', 'max:50'],
             'no_wa' => ['required', 'string', 'regex:/^62[0-9]{8,13}$/'],
             'kontrak_bulanan' => ['nullable', 'integer', 'min:0'],
-            'frekuensi_kirim' => ['required', 'integer', 'between:1,7'],
+            'frekuensi_kirim' => $frekuensiRule,
             'pangkalan_besar' => ['nullable', 'boolean'],
             'status' => ['nullable', 'in:aktif,nonaktif'],
             'alasan' => ['nullable', 'string'],
