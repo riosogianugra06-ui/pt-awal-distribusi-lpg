@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\SecurityHeaders;
 use App\Models\Pangkalan;
 use App\Models\User;
 use App\Notifications\SisaKuotaTersedia;
 use App\Services\Audit\AuditLogger;
 use Database\Seeders\DataUjiSeeder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -307,5 +309,35 @@ class KeamananInputTest extends KpiTestCase
         $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $csp);
         $this->assertStringContainsString("frame-ancestors 'none'", $csp);
         $this->assertStringNotContainsString('unsafe-eval', $csp);
+    }
+
+    /**
+     * HSTS hanya dikirim di produksi dan saat HTTPS (langsung atau lewat APP_URL
+     * https ketika TLS diakhiri proksi). Lihat docs/06-keamanan.md bagian 5.
+     */
+    public function test_hsts_hanya_di_produksi_dan_https(): void
+    {
+        $middleware = new SecurityHeaders;
+        $request = Request::create('http://localhost/login');
+        $kirim = static fn () => response('ok');
+
+        $this->assertFalse(
+            $middleware->handle($request, $kirim)->headers->has('Strict-Transport-Security'),
+            'HSTS tidak boleh ada di luar produksi.'
+        );
+
+        $this->app['env'] = 'production';
+        config(['app.url' => 'https://distribusi.contoh.co.id']);
+
+        try {
+            $response = $middleware->handle($request, $kirim);
+
+            $this->assertSame(
+                'max-age=31536000',
+                $response->headers->get('Strict-Transport-Security')
+            );
+        } finally {
+            $this->app['env'] = 'testing';
+        }
     }
 }

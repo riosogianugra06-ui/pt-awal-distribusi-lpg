@@ -39,7 +39,7 @@ Mesin aturan kuota (RBR R1–R9) yang menghitung pembagian SA ke pangkalan secar
 
 ## Capabilities and Constraints
 
-Fitur wajib (F-01 s.d. F-14, `docs/02-fitur-dan-user-story.md`): login dan hak akses per peran, data master pangkalan/supir/armada, input SA per tanggal dengan validasi total, pembagian kuota RBR, jadwal rute dan notifikasi WhatsApp, jadwal hari ini untuk supir, konfirmasi realisasi, pengalihan sisa kuota, audit log berantai, KPI dashboard, prediksi SES + MAPE dengan pembanding Moving Average, verifikasi rantai audit, unduh rekap bulanan CSV, dan pengelolaan akun.
+Fitur wajib (F-01 s.d. F-14, `docs/02-fitur-dan-user-story.md`): login dan hak akses per peran, data master pangkalan/supir/armada, input SA per tanggal dengan validasi total, pembagian kuota RBR, jadwal rute dan notifikasi WhatsApp, jadwal hari ini untuk supir, konfirmasi realisasi, pengalihan sisa kuota, audit log berantai, KPI dashboard, prediksi SES + MAPE dengan α terbaik otomatis, verifikasi rantai audit, unduh rekap bulanan CSV, dan pengelolaan akun.
 
 Batasan yang mengikat:
 

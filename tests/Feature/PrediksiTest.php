@@ -162,7 +162,7 @@ class PrediksiTest extends TestCase
         $this->actingAs($this->supir)->get('/prediksi')->assertForbidden();
     }
 
-    public function test_tanpa_parameter_alpha_halaman_memakai_alpha_0_5(): void
+    public function test_halaman_memakai_alpha_terbaik_secara_otomatis(): void
     {
         $pangkalan = $this->pangkalan();
         $this->isiEnamBulan($pangkalan);
@@ -170,17 +170,33 @@ class PrediksiTest extends TestCase
         $response = $this->actingAs($this->admin)->get('/prediksi?pangkalan='.$pangkalan->id_pangkalan.'&periode=bulanan');
 
         $response->assertOk();
-        $response->assertViewHas('alpha', fn (float $alpha): bool => abs($alpha - 0.5) < 1e-9);
-        $response->assertSee('MAPE &alpha; 0,5', false);
-        $response->assertSee('4,1042');
-        $response->assertSee('317,03');
-        $response->assertSee('317 tabung');
+        $response->assertViewHas('alpha', fn (float $alpha): bool => abs($alpha - 0.1) < 1e-9);
+        $response->assertSee('Prediksi Kebutuhan Kuota Tabung Periode Berikutnya', false);
+        $response->assertDontSee('Nilai prediksi:');
+        $response->assertSee('&alpha; = 0,1', false);
+        // Tampilan MAPE 2 desimal (revisi dosen); angka 4 desimal hanya untuk uji service.
+        $response->assertSee('3,54');
+        $response->assertDontSee('3,5392');
+        $response->assertViewHas('hasil', fn (array $hasil): bool => abs($hasil['prediksi'] - 311.64) < 0.01);
+        $response->assertSee('312 tabung');
         $response->assertSee('Sangat baik');
         $response->assertSee('Hitung Prediksi');
-        $response->assertSee('Pakai &alpha; terbaik', false);
+        $response->assertDontSee('name="alpha"', false);
+        $response->assertDontSee('Pakai &alpha; terbaik', false);
+        $response->assertDontSee('Moving Average 3');
+        $response->assertDontSee('Galat %');
+        $response->assertDontSee('Aktual X(t)');
+        $response->assertDontSee('Prediksi F(t)');
+        $this->assertSame(1, substr_count((string) $response->getContent(), '<button class="btn" type="submit">Hitung Prediksi</button>'));
         $response->assertDontSee('F(t+1)', false);
         $response->assertSee('<svg', false);
         $response->assertSee('class="legend"', false);
+        $response->assertDontSee('>Prediksi</text>', false);
+        $this->assertSame(6, substr_count(
+            (string) $response->getContent(),
+            'stroke-width="1.4"'
+        ));
+        $response->assertSee('r="6" fill="#d98a00" stroke="#fff"', false);
     }
 
     public function test_hasil_halaman_sama_dengan_perhitungan_service(): void
@@ -188,32 +204,44 @@ class PrediksiTest extends TestCase
         $pangkalan = $this->pangkalan();
         $this->isiEnamBulan($pangkalan);
 
-        $service = $this->app->make(SesService::class);
-        $f = $service->ses($this->x, 0.5);
-        $mape = $service->mape($this->x, $f);
-        $grid = $service->gridAlpha($this->x);
-        $ma3 = $service->movingAverage3($this->x);
+        $grid = $this->app->make(SesService::class)->gridAlpha($this->x);
+        $f = $grid['terbaik']['f'];
+        $mape = $grid['terbaik']['mape'];
 
         // Nilai dari docs/03-aturan-bisnis.md bagian 8.
-        $this->assertSame(317.03, round($f[7], 2));
-        $this->assertEqualsWithDelta(4.1042, round($mape, 4), 0.0001);
         $this->assertEqualsWithDelta(0.1, $grid['terbaik']['alpha'], 1e-9);
-        $this->assertEqualsWithDelta(3.0739, round($ma3['mape'], 4), 0.0001);
+        $this->assertSame(311.64, round($f[7], 2));
+        $this->assertEqualsWithDelta(3.5392, round($mape, 4), 0.0001);
 
         $response = $this->actingAs($this->admin)->get('/prediksi?pangkalan='.$pangkalan->id_pangkalan.'&periode=bulanan');
 
         $response->assertOk();
+        $response->assertViewHas('alpha', fn (float $alpha): bool => abs($alpha - 0.1) < 1e-9);
         $response->assertViewHas('hasil', function (array $hasil) use ($f, $mape): bool {
             return abs($hasil['prediksi'] - $f[7]) < 1e-9
                 && abs($hasil['mape'] - $mape) < 1e-9
                 && $hasil['kategori'] === 'Sangat baik';
         });
-        $response->assertViewHas('grid', fn (array $grid): bool => abs($grid['terbaik']['alpha'] - 0.1) < 1e-9);
-        $response->assertViewHas('ma3', fn (array $ma3): bool => abs($ma3['prediksi'] - 316.67) < 0.01);
-        $response->assertSee('3,5392');
-        $response->assertSee('3,0739');
-        $response->assertSee('316,67');
+        $response->assertSee('3,54');
+        $response->assertDontSee('3,5392');
+        $response->assertDontSee('3,0739');
+        $response->assertDontSee('316,67');
         $response->assertSee('Prediksi November 2026');
+    }
+
+    public function test_parameter_alpha_diabaikan_hasil_tetap_alpha_terbaik(): void
+    {
+        $pangkalan = $this->pangkalan();
+        $this->isiEnamBulan($pangkalan);
+
+        $response = $this->actingAs($this->admin)
+            ->get('/prediksi?pangkalan='.$pangkalan->id_pangkalan.'&periode=bulanan&alpha=0.9');
+
+        $response->assertOk();
+        $response->assertViewHas('alpha', fn (float $alpha): bool => abs($alpha - 0.1) < 1e-9);
+        $response->assertViewHas('hasil', fn (array $hasil): bool => abs($hasil['prediksi'] - 311.64) < 0.01);
+        $response->assertSee('312 tabung');
+        $response->assertDontSee('316 tabung');
     }
 
     public function test_data_kurang_dari_tiga_periode_menampilkan_pesan_tanpa_angka(): void
@@ -304,19 +332,13 @@ class PrediksiTest extends TestCase
 
         $this->actingAs($this->admin)
             ->from('/prediksi')
-            ->get('/prediksi?pangkalan='.$id.'&periode=bulanan&alpha=1.0')
-            ->assertRedirect('/prediksi')
-            ->assertSessionHasErrors('alpha');
-
-        $this->actingAs($this->admin)
-            ->from('/prediksi')
-            ->get('/prediksi?pangkalan='.$id.'&periode=tahunan&alpha=0.5')
+            ->get('/prediksi?pangkalan='.$id.'&periode=tahunan')
             ->assertRedirect('/prediksi')
             ->assertSessionHasErrors('periode');
 
         $this->actingAs($this->admin)
             ->from('/prediksi')
-            ->get('/prediksi?pangkalan=999999&periode=bulanan&alpha=0.5')
+            ->get('/prediksi?pangkalan=999999&periode=bulanan')
             ->assertRedirect('/prediksi')
             ->assertSessionHasErrors('pangkalan');
     }

@@ -15,9 +15,18 @@ use Illuminate\View\View;
 class LoginController extends Controller
 {
     /** Menampilkan form login. */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('auth.login');
+        // Hitung mundur hanya berasal dari cookie yang dibuat bersama respons 429,
+        // yaitu setelah percobaan ke-6 ditolak (TC-003). Kegagalan biasa tidak
+        // menulis cookie, jadi satu sampai lima kali salah sandi tetap memakai
+        // pesan generik tanpa durasi.
+        $throttleSampai = (int) $request->cookie('login_throttle_sampai', 0);
+        $detikTersisa = $throttleSampai > time() ? $throttleSampai - time() : 0;
+
+        return view('auth.login', [
+            'detikTersisa' => $detikTersisa,
+        ]);
     }
 
     /**

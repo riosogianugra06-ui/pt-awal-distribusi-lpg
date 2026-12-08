@@ -1,13 +1,12 @@
 @extends('layouts.app')
 
-@section('judul', 'Prediksi Kebutuhan Kuota (SES)')
+@section('judul', 'Prediksi Kebutuhan Kuota Tabung Periode Berikutnya')
 
 @section('content')
     @php
         $angka = static fn (int|float $nilai): string => number_format((float) $nilai, 0, ',', '.');
         $desimal = static fn (float $nilai, int $digit): string => str_replace('.', ',', sprintf('%.'.$digit.'f', $nilai));
     @endphp
-
 
     <form method="GET" action="{{ route('prediksi.index') }}" class="row">
         <label class="f" for="pangkalan">Pangkalan
@@ -36,33 +35,7 @@
             @enderror
         </label>
 
-        <label class="f" for="alpha">Alpha (&alpha;)
-            <select id="alpha" name="alpha">
-                @for ($i = 1; $i <= 9; $i++)
-                    @php $nilaiAlpha = $i / 10; @endphp
-                    <option value="{{ number_format($nilaiAlpha, 1, '.', '') }}"
-                        @selected(abs($alpha - $nilaiAlpha) < 1e-9)>
-                        {{ number_format($nilaiAlpha, 1, ',', '') }}
-                    </option>
-                @endfor
-            </select>
-            @error('alpha')
-                <span class="bad" style="font-size:12px">{{ $message }}</span>
-            @enderror
-        </label>
-
         <button class="btn" type="submit">Hitung Prediksi</button>
-
-        @if ($grid !== null && $pilihan !== null)
-            <a class="btn sec"
-                href="{{ route('prediksi.index', [
-                    'pangkalan' => $pilihan->id_pangkalan,
-                    'periode' => $periode,
-                    'alpha' => number_format($grid['terbaik']['alpha'], 1, '.', ''),
-                ]) }}">Pakai &alpha; terbaik</a>
-        @else
-            <button class="btn sec" type="button" disabled>Pakai &alpha; terbaik</button>
-        @endif
     </form>
 
     @if ($pilihan === null)
@@ -105,18 +78,23 @@
                     <polyline points="{{ $grafik['prediksi_points'] }}" fill="none"
                         stroke="#d98a00" stroke-width="2.4" stroke-dasharray="6 4" />
 
+                    {{-- Titik prediksi di tiap periode agar posisinya mudah dibaca. --}}
+                    @foreach ($grafik['prediksi_titik'] as $titik)
+                        <circle cx="{{ $titik['x'] }}" cy="{{ $titik['y'] }}" r="3.4"
+                            fill="#d98a00" stroke="#fff" stroke-width="1.4" />
+                    @endforeach
+
                     @foreach ($grafik['aktual_titik'] as $titik)
                         <circle cx="{{ $titik['x'] }}" cy="{{ $titik['y'] }}" r="3.6" fill="#17375e" />
                     @endforeach
 
                     @foreach ($grafik['label_x'] as $label)
                         <text x="{{ $label['x'] }}" y="{{ $grafik['tinggi'] - 10 }}" font-size="11"
-                            text-anchor="middle"
-                            fill="{{ $label['prediksi'] ? '#a86400' : '#5b6675' }}">{{ $label['teks'] }}</text>
+                            text-anchor="middle" fill="#5b6675">{{ $label['teks'] }}</text>
                     @endforeach
 
                     <circle cx="{{ $grafik['titik_prediksi']['x'] }}" cy="{{ $grafik['titik_prediksi']['y'] }}"
-                        r="5" fill="#fff" stroke="#d98a00" stroke-width="2.4" />
+                        r="6" fill="#d98a00" stroke="#fff" stroke-width="2" />
                 </svg>
             </div>
 
@@ -127,33 +105,14 @@
                 <div style="font-size:30px;font-weight:700;color:var(--navy)">
                     {{ $angka(round($hasil['prediksi'])) }} tabung
                 </div>
-                <div class="mute">Nilai prediksi: {{ $desimal($hasil['prediksi'], 2) }}</div>
 
-                <div class="mute" style="margin-top:12px">MAPE &alpha; {{ $desimal($alpha, 1) }}</div>
+                <div class="mute" style="margin-top:12px">&alpha; = {{ $desimal($alpha, 1) }}</div>
                 <div style="font-size:26px;font-weight:700;color:var(--ok)">
-                    {{ $desimal($hasil['mape'], 4) }}%
+                    {{ $desimal($hasil['mape'], 2) }}%
                 </div>
                 <span class="pill {{ $kelasKategori }}">{{ $hasil['kategori'] }}</span>
 
                 <p class="note">Hasil prediksi hanya referensi dan tidak mengubah kuota.</p>
-            </div>
-        </div>
-
-        <div class="cards" style="margin-top:16px">
-            <div class="stat">
-                <span>&alpha; terbaik</span>
-                <b>{{ $desimal($grid['terbaik']['alpha'], 1) }}</b>
-                <small>MAPE {{ $desimal($grid['terbaik']['mape'], 4) }}%</small>
-            </div>
-            <div class="stat">
-                <span>Moving Average 3</span>
-                @if ($ma3['tersedia'])
-                    <b>{{ $desimal($ma3['prediksi'], 2) }}</b>
-                    <small>MAPE {{ $desimal($ma3['mape'], 4) }}%</small>
-                @else
-                    <b>&mdash;</b>
-                    <small>Belum tersedia (minimal 4 periode)</small>
-                @endif
             </div>
         </div>
 
@@ -164,9 +123,8 @@
                     <thead>
                         <tr>
                             <th>Periode</th>
-                            <th class="c">Aktual X(t)</th>
-                            <th class="c">Prediksi F(t)</th>
-                            <th class="c">Galat %</th>
+                            <th class="c">Aktual</th>
+                            <th class="c">Prediksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -175,21 +133,11 @@
                                 $t = $indeks + 1;
                                 $aktual = (int) $baris['total'];
                                 $prediksi = $hasil['f'][$t];
-                                $galat = $t === 1 || $aktual === 0
-                                    ? null
-                                    : abs($aktual - $prediksi) / $aktual * 100;
                             @endphp
                             <tr>
                                 <td>{{ $baris['label'] }}</td>
                                 <td class="c">{{ $angka($aktual) }}</td>
                                 <td class="c">{{ $desimal($prediksi, 2) }}</td>
-                                <td class="c">
-                                    @if ($galat === null)
-                                        &mdash;
-                                    @else
-                                        {{ $desimal($galat, 2) }}%
-                                    @endif
-                                </td>
                             </tr>
                         @endforeach
                     </tbody>

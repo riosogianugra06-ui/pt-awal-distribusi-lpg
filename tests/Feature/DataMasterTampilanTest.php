@@ -348,8 +348,8 @@ class DataMasterTampilanTest extends TestCase
             ->get(route('admin.pangkalan.index', ['tab' => 'pangkalan']))
             ->assertOk()
             ->assertSee(
-                'data-konfirmasi="Hapus '.$pangkalan->nama_pangkalan.
-                '? Data yang punya riwayat akan dinonaktifkan."',
+                'data-konfirmasi="Hapus permanen '.$pangkalan->nama_pangkalan.
+                '? Seluruh riwayat kuota, jadwal, realisasi, pengalihan, notifikasi, indeks, dan pengambilan historis pangkalan ini ikut terhapus dan tidak bisa dikembalikan."',
                 false
             );
 

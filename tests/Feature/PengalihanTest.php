@@ -188,6 +188,33 @@ class PengalihanTest extends TestCase
             ->assertSee('Koreksi');
     }
 
+    public function test_riwayat_pengalihan_tanpa_kolom_aksi(): void
+    {
+        $asal = $this->pangkalan('PKL-001');
+        $tujuan = $this->pangkalan('PKL-002', 'Area B', false, '081234567802');
+        $jadwal = $this->jadwal($asal, today()->toDateString(), 125);
+        $realisasi = $this->realisasi($jadwal, 120);
+
+        Pengalihan::create([
+            'id_realisasi' => $realisasi->id_realisasi,
+            'id_pangkalan_tujuan' => $tujuan->id_pangkalan,
+            'jumlah_dialihkan' => 5,
+            'tanggal' => today()->toDateString(),
+            'keterangan' => 'Sisa kuota',
+            'id_user' => $this->admin->id_user,
+        ]);
+
+        $response = $this->actingAs($this->admin)->get(route('admin.pengalihan.index', [
+            'tanggal' => today()->toDateString(),
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Riwayat pengalihan');
+        $response->assertSee('WhatsApp');
+        $response->assertDontSee('>Aksi</th>', false);
+        $response->assertDontSee('Kirim Ulang');
+    }
+
     public function test_penerima_120_plus_5_aman_tersimpan_dan_whatsapp_diantrekan(): void
     {
         Queue::fake();

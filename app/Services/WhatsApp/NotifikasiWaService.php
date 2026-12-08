@@ -21,7 +21,10 @@ use InvalidArgumentException;
  */
 class NotifikasiWaService
 {
-    public function __construct(private AuditLogger $auditLogger) {}
+    public function __construct(
+        private AuditLogger $auditLogger,
+        private PemicuAntreanWa $pemicuAntrean,
+    ) {}
 
     /**
      * Buat notifikasi untuk jadwal yang belum punya notifikasi terkirim/menunggu.
@@ -124,18 +127,32 @@ class NotifikasiWaService
             }
         });
 
-        // Dispatch setelah commit, dengan jeda kumulatif: pesan pertama 2 detik,
-        // pesan berikutnya ditambah 2-5 detik dari jadwal pesan sebelumnya.
-        $waktuDasar = now();
-        $jedaKumulatif = 2;
+        // Mode manual: baris tetap dibuat sebagai "menunggu" (artinya belum
+        // dikirim), tetapi tidak ada job/gateway. Admin membuka wa.me dari
+        // halaman antrian lalu menandai terkirim sendiri.
+        if (! $this->modeManual()) {
+            // Dispatch setelah commit, dengan jeda kumulatif: pesan pertama 2 detik,
+            // pesan berikutnya ditambah 2-5 detik dari jadwal pesan sebelumnya.
+            $waktuDasar = now();
+            $jedaKumulatif = 2;
 
-        foreach ($dibuat as $indeks => $notif) {
-            if ($indeks > 0) {
-                $jedaKumulatif += random_int(2, 5);
+            foreach ($dibuat as $indeks => $notif) {
+                if ($indeks > 0) {
+                    $jedaKumulatif += random_int(2, 5);
+                }
+
+                KirimNotifikasiWa::dispatch((int) $notif->id_notif)
+                    ->delay($waktuDasar->copy()->addSeconds($jedaKumulatif));
             }
 
-            KirimNotifikasiWa::dispatch((int) $notif->id_notif)
-                ->delay($waktuDasar->copy()->addSeconds($jedaKumulatif));
+            // Langsung jalankan worker agar status tidak tertahan di "menunggu"
+            // ketika scheduler/cron belum berjalan. Notifikasi yang sudah menunggu
+            // sebelumnya juga ikut diproses walau tidak ada baris baru.
+            $tertunda = NotifikasiWa::query()
+                ->where('status_kirim', 'menunggu')
+                ->count();
+
+            $this->picuAntrean(max(count($dibuat), $tertunda));
         }
 
         return [
@@ -207,15 +224,107 @@ class NotifikasiWaService
             return $notif;
         });
 
-        $this->dispatchSetelahCommit($notif);
+        if (! $this->modeManual()) {
+            $this->dispatchSetelahCommit($notif);
+            $this->picuAntrean(1);
+        }
 
         return $notif;
     }
 
     /**
-     * Reset notifikasi gagal ke menunggu lalu dispatch ulang job yang sama.
+     * Apakah pengiriman memakai wa.me manual (tanpa gateway)?
      */
-    public function kirimUlang(User $aktor, NotifikasiWa $notif): void
+    public function modeManual(): bool
+    {
+        return (string) config('whatsapp.mode', 'manual') === 'manual';
+    }
+
+    /**
+     * Data halaman Antrian WhatsApp untuk satu tanggal.
+     *
+     * Baris jadwal memakai notifikasi terakhir per jadwal (riwayat lama tidak
+     * ditampilkan). Notifikasi tambahan kuota dari pengalihan tanggal itu ikut
+     * ditampilkan pada bagian terpisah.
+     *
+     * @return array{
+     *     perArmada: array<int, array{id_armada: int, nama_armada: string, supir: string|null, baris: array<int, array<string, mixed>>}>,
+     *     tambahan: array<int, array<string, mixed>>,
+     *     total: int,
+     *     terkirim: int,
+     *     belumDisiapkan: int
+     * }
+     */
+    public function antrianTanggal(string $tanggal): array
+    {
+        $tgl = Carbon::parse($tanggal)->toDateString();
+
+        $daftarJadwal = JadwalRute::query()
+            ->with([
+                'kuotaHarian.pangkalan',
+                'armada.supir',
+                'notifikasiWa' => static fn ($notif) => $notif->orderByDesc('id_notif'),
+            ])
+            ->whereDate('tanggal', $tgl)
+            ->orderBy('id_armada')
+            ->orderBy('urutan_kunjungan')
+            ->get();
+
+        $perArmada = [];
+        $belumDisiapkan = 0;
+
+        foreach ($daftarJadwal as $jadwal) {
+            /** @var NotifikasiWa|null $notif */
+            $notif = $jadwal->notifikasiWa->first();
+
+            if ($notif === null) {
+                $belumDisiapkan++;
+
+                continue;
+            }
+
+            $armada = $jadwal->armada;
+            $kunci = (int) ($armada?->id_armada ?? 0);
+
+            $perArmada[$kunci] ??= [
+                'id_armada' => $kunci,
+                'nama_armada' => (string) ($armada?->nama_armada ?? 'Tanpa armada'),
+                'supir' => $armada?->supir?->nama,
+                'baris' => [],
+            ];
+
+            $kuota = $jadwal->kuotaHarian;
+            $perArmada[$kunci]['baris'][] = $this->barisAntrian(
+                $notif,
+                (int) $jadwal->urutan_kunjungan,
+                (int) ($kuota?->kuota_tabung ?? 0),
+                $kuota?->pangkalan?->kode_pangkalan,
+                $kuota?->pangkalan?->nama_pangkalan
+            );
+        }
+
+        $tambahan = $this->antrianTambahan($tgl);
+
+        $semua = collect($perArmada)->flatMap(static fn (array $grup) => $grup['baris'])
+            ->concat($tambahan);
+
+        return [
+            'perArmada' => array_values($perArmada),
+            'tambahan' => $tambahan,
+            'total' => $semua->count(),
+            'terkirim' => $semua
+                ->filter(static fn (array $baris) => $baris['notif']->status_kirim === 'terkirim')
+                ->count(),
+            'belumDisiapkan' => $belumDisiapkan,
+        ];
+    }
+
+    /**
+     * Tandai satu notifikasi sebagai terkirim (pengiriman manual).
+     *
+     * Idempoten: baris yang sudah terkirim tidak diubah dan tidak diaudit ulang.
+     */
+    public function tandaiTerkirim(User $aktor, NotifikasiWa $notif): void
     {
         DB::transaction(function () use ($aktor, $notif) {
             /** @var NotifikasiWa $baris */
@@ -224,14 +333,144 @@ class NotifikasiWaService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($baris->status_kirim !== 'gagal') {
+            if ($baris->status_kirim === 'terkirim') {
+                return;
+            }
+
+            $lama = $this->dataAudit($baris);
+            $baris->forceFill([
+                'status_kirim' => 'terkirim',
+                'waktu_kirim' => now(),
+            ])->save();
+
+            $this->auditLogger->catat(
+                $aktor,
+                'notifikasi_wa',
+                (int) $baris->id_notif,
+                'ubah',
+                $lama,
+                $this->dataAudit($baris),
+                'Ditandai terkirim manual oleh admin.'
+            );
+        });
+    }
+
+    /**
+     * Tandai semua notifikasi yang belum terkirim pada satu tanggal.
+     *
+     * @return int jumlah baris yang diubah
+     */
+    public function tandaiSemuaTerkirim(User $aktor, string $tanggal): int
+    {
+        $tgl = Carbon::parse($tanggal)->toDateString();
+        $idJadwal = JadwalRute::query()->whereDate('tanggal', $tgl)->pluck('id_jadwal');
+
+        // Hanya notifikasi terakhir per jadwal yang ditandai; riwayat lama dibiarkan.
+        $notifJadwal = NotifikasiWa::query()
+            ->whereIn('id_jadwal', $idJadwal)
+            ->orderBy('id_notif')
+            ->get()
+            ->groupBy('id_jadwal')
+            ->map(static fn ($grup) => $grup->last());
+
+        $tambahan = NotifikasiWa::query()
+            ->where('jenis_notif', 'tambahan_kuota')
+            ->whereHas('pengalihan', static fn ($q) => $q->whereDate('tanggal', $tgl))
+            ->orderBy('id_notif')
+            ->get();
+
+        $daftar = $notifJadwal->concat($tambahan)
+            ->filter(static fn (NotifikasiWa $baris) => $baris->status_kirim !== 'terkirim');
+
+        return DB::transaction(function () use ($aktor, $daftar) {
+            $jumlah = 0;
+
+            foreach ($daftar as $baris) {
+                $this->tandaiTerkirim($aktor, $baris);
+                $jumlah++;
+            }
+
+            return $jumlah;
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function barisAntrian(
+        NotifikasiWa $notif,
+        int $urutan,
+        int $kuota,
+        ?string $kode,
+        ?string $nama
+    ): array {
+        return [
+            'notif' => $notif,
+            'jenis' => (string) $notif->jenis_notif,
+            'urutan' => $urutan,
+            'kuota' => $kuota,
+            'kode_pangkalan' => (string) ($kode ?? '-'),
+            'nama_pangkalan' => (string) ($nama ?? '-'),
+            'tautan' => $notif->tautanWhatsApp(),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function antrianTambahan(string $tgl): array
+    {
+        return NotifikasiWa::query()
+            ->with(['pengalihan.pangkalanTujuan'])
+            ->where('jenis_notif', 'tambahan_kuota')
+            ->whereHas('pengalihan', static fn ($q) => $q->whereDate('tanggal', $tgl))
+            ->orderBy('id_notif')
+            ->get()
+            ->map(function (NotifikasiWa $notif): array {
+                $pengalihan = $notif->pengalihan;
+                $pangkalan = $pengalihan?->pangkalanTujuan;
+
+                return $this->barisAntrian(
+                    $notif,
+                    0,
+                    (int) ($pengalihan?->jumlah_dialihkan ?? 0),
+                    $pangkalan?->kode_pangkalan,
+                    $pangkalan?->nama_pangkalan
+                );
+            })
+            ->all();
+    }
+
+    /**
+     * Reset notifikasi gagal ke menunggu lalu dispatch ulang job yang sama.
+     */
+    public function kirimUlang(User $aktor, NotifikasiWa $notif): void
+    {
+        if ($this->modeManual()) {
+            throw new InvalidArgumentException(
+                'Mode WhatsApp manual: buka tautan WhatsApp lalu tekan Tandai terkirim.'
+            );
+        }
+
+        DB::transaction(function () use ($aktor, $notif) {
+            /** @var NotifikasiWa $baris */
+            $baris = NotifikasiWa::query()
+                ->whereKey($notif->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $baris->bisaKirimUlang()) {
                 throw new InvalidArgumentException(
-                    'Hanya notifikasi berstatus gagal yang bisa dikirim ulang.'
+                    $baris->status_kirim === 'menunggu'
+                        ? 'Notifikasi masih dalam antrean. Tunggu beberapa menit sebelum mengirim ulang.'
+                        : 'Hanya notifikasi berstatus gagal atau menunggu terlalu lama yang bisa dikirim ulang.'
                 );
             }
 
             $lama = $this->dataAudit($baris);
 
+            // Baris `menunggu` yang basi dibiarkan berstatus menunggu; yang
+            // penting percobaannya direset dan job diantrekan ulang.
             $baris->forceFill([
                 'status_kirim' => 'menunggu',
                 'waktu_kirim' => null,
@@ -253,6 +492,32 @@ class NotifikasiWaService
 
         KirimNotifikasiWa::dispatch((int) $notif->id_notif)
             ->delay(now()->addSeconds(2));
+
+        $this->picuAntrean(1);
+    }
+
+    /**
+     * Jalankan worker di latar belakang setelah notifikasi masuk antrean.
+     *
+     * Dipanggil setelah commit; bila masih di dalam transaksi, tunggu commit
+     * dulu agar worker tidak mengambil job yang penyimpanannya dibatalkan.
+     */
+    private function picuAntrean(int $jumlahNotif): void
+    {
+        // Minimal satu: tombol kirim tetap memproses antrean lama yang tertahan.
+        $jumlah = max(1, $jumlahNotif);
+
+        // Beri waktu untuk jeda antar-pesan (2-5 detik per notifikasi).
+        $detik = min(PemicuAntreanWa::DETIK_MAKSIMAL, 30 + ($jumlah * 6));
+        $jalan = fn (): bool => $this->pemicuAntrean->jalankan($detik);
+
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit($jalan);
+
+            return;
+        }
+
+        $jalan();
     }
 
     /**
@@ -291,7 +556,7 @@ class NotifikasiWaService
                     'waktu_kirim' => $notif?->waktu_kirim?->toIso8601String(),
                     'percobaan' => $notif === null ? 0 : (int) $notif->percobaan,
                     'kuota_berubah' => $this->kuotaBerubahSetelah($jadwal, $notif),
-                    'bisa_kirim_ulang' => $notif?->status_kirim === 'gagal',
+                    'bisa_kirim_ulang' => $notif?->bisaKirimUlang() ?? false,
                 ];
             })
             ->values()

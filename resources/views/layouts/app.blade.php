@@ -2,13 +2,13 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>@yield('judul', 'Ringkasan') — {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/favicon-192.png') }}">
 </head>
-<body>
+<body class="@yield('kelas_halaman')">
 @php
     // Menu sidebar per peran, urutan sesuai docs/07-antarmuka.md.
     // 'route' memakai nama route fitur yang BELUM dibuat pada tahap fondasi ini,

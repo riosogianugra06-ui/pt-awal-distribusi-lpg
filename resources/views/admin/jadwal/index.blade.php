@@ -62,19 +62,37 @@
                 @csrf
                 <input type="hidden" name="id_armada" value="{{ $pilihanArmada->id_armada }}">
                 <button type="submit" class="btn"
-                    data-konfirmasi="Kirim notifikasi WhatsApp untuk armada ini?">
-                    Kirim Notifikasi
+                    data-konfirmasi="{{ $modeManual
+                        ? 'Siapkan pesan WhatsApp untuk armada ini? Pesan tidak dikirim otomatis; Anda membukanya lewat tautan wa.me.'
+                        : 'Kirim notifikasi WhatsApp untuk armada ini?' }}">
+                    {{ $modeManual ? 'Siapkan Notifikasi WhatsApp' : 'Kirim Notifikasi' }}
                 </button>
             </form>
 
             <form method="POST" action="{{ route('admin.jadwal.notifikasi.semua', ['tanggal' => $tanggal]) }}">
                 @csrf
                 <button type="submit" class="btn sec"
-                    data-konfirmasi="Kirim notifikasi WhatsApp ke semua armada pada tanggal ini?">
-                    Kirim Notifikasi Semua Armada
+                    data-konfirmasi="{{ $modeManual
+                        ? 'Siapkan pesan WhatsApp untuk semua armada pada tanggal ini?'
+                        : 'Kirim notifikasi WhatsApp ke semua armada pada tanggal ini?' }}">
+                    {{ $modeManual ? 'Siapkan Semua Armada' : 'Kirim Notifikasi Semua Armada' }}
                 </button>
             </form>
+
+            @if ($modeManual)
+                <a class="btn sec" href="{{ route('admin.jadwal.antrian', ['tanggal' => $tanggal]) }}">
+                    Antrian WhatsApp
+                </a>
+            @endif
         </div>
+
+        @if ($modeManual)
+            <p class="note" style="margin:0 0 10px">
+                Mode manual: setelah pesan disiapkan, buka <b>Antrian WhatsApp</b>, klik
+                <b>Buka WhatsApp</b>, kirim dari aplikasi WhatsApp Anda, lalu tekan
+                <b>Tandai terkirim</b>.
+            </p>
+        @endif
 
         <form id="form-jadwal" method="POST" action="{{ route('admin.jadwal.simpan', ['tanggal' => $tanggal]) }}">
             @csrf
@@ -99,9 +117,12 @@
                             $info = $infoNotifikasi[$jadwal->id_jadwal] ?? null;
                             $notif = $info['notif'] ?? null;
                             $kuotaBerubah = (bool) ($info['kuota_berubah'] ?? false);
+                            $bisaKirimUlang = (bool) ($info['bisa_kirim_ulang'] ?? false);
                             $petaStatus = [
                                 'terkirim' => ['pill ok', 'Terkirim'],
-                                'menunggu' => ['pill warn', 'Menunggu'],
+                                'menunggu' => $modeManual
+                                    ? ['pill warn', 'Belum dikirim']
+                                    : ['pill warn', 'Menunggu'],
                                 'gagal' => ['pill bad', 'Gagal'],
                             ];
                             $status = $notif === null
@@ -132,10 +153,10 @@
                                     aria-label="Naikkan {{ $kuota->pangkalan->kode_pangkalan }}">&uarr;</button>
                                 <button type="button" class="link" data-turun
                                     aria-label="Turunkan {{ $kuota->pangkalan->kode_pangkalan }}">&darr;</button>
-                                @if ($notif !== null)
+                                @if ($notif !== null && ! $modeManual)
                                     <button type="submit" class="link" data-kirim-ulang
                                         form="form-ulang-{{ $notif->id_notif }}"
-                                        @if ($notif->status_kirim !== 'gagal') hidden @endif>
+                                        @if (! $bisaKirimUlang) hidden @endif>
                                         Kirim Ulang
                                     </button>
                                 @endif

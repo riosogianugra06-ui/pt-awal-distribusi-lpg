@@ -157,6 +157,9 @@
                 </div>
 
                 <div id="pengalihan-cek" class="box {{ $kelasCek }}" role="status">
+                    @if (! $cekAwal['aman'] && ! $cekAwal['pangkalan_besar'] && ! in_array($cekAwal['label'], $cekAwal['teks'], true))
+                        <div>{{ $cekAwal['label'] }}</div>
+                    @endif
                     @foreach ($cekAwal['teks'] as $teks)
                         <div>{{ $teks }}</div>
                     @endforeach
@@ -197,7 +200,9 @@
             <h3 style="color:var(--navy);margin:22px 0 8px">Riwayat pengalihan</h3>
             @php
                 $petaWa = [
-                    'menunggu' => ['pill warn', 'Menunggu'],
+                    'menunggu' => $modeManual
+                        ? ['pill warn', 'Belum dikirim']
+                        : ['pill warn', 'Menunggu'],
                     'terkirim' => ['pill ok', 'Terkirim'],
                     'gagal' => ['pill bad', 'Gagal'],
                 ];
@@ -212,7 +217,6 @@
                         <th>Alasan</th>
                         <th>WhatsApp</th>
                         <th>Waktu</th>
-                        <th class="c">Aksi</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -233,24 +237,40 @@
                                 <span class="{{ $statusWa[0] }}">{{ $statusWa[1] }}</span>
                                 @if ($wa !== null)
                                     <div class="mute" style="font-size:12px">{{ $wa->nomor_tujuan }}</div>
+                                    @if ($modeManual)
+                                        @if ($wa->status_kirim !== 'terkirim')
+                                            <a class="btn sec" style="margin-top:4px"
+                                                href="{{ $wa->tautanWhatsApp() }}"
+                                                target="_blank" rel="noopener noreferrer">
+                                                Buka WhatsApp
+                                            </a>
+                                            <form method="POST" style="display:inline;margin-left:4px"
+                                                action="{{ route('admin.pengalihan.notifikasi.terkirim', [
+                                                    'pengalihan' => $pengalihan->id_pengalihan,
+                                                    'notif' => $wa->id_notif,
+                                                ]) }}"
+                                                data-konfirmasi="Tandai notifikasi {{ $pengalihan->pangkalanTujuan?->kode_pangkalan }} sebagai terkirim?">
+                                                @csrf
+                                                <button type="submit" class="link">Tandai terkirim</button>
+                                            </form>
+                                        @else
+                                            <div class="mute" style="font-size:12px">
+                                                {{ $wa->waktu_kirim?->locale('id')->translatedFormat('d M H:i') ?? 'Terkirim' }}
+                                            </div>
+                                        @endif
+                                    @elseif ($wa->bisaKirimUlang())
+                                        <form method="POST" style="display:inline"
+                                            action="{{ route('admin.pengalihan.notifikasi.ulang', [
+                                                'pengalihan' => $pengalihan->id_pengalihan,
+                                                'notif' => $wa->id_notif,
+                                            ]) }}">
+                                            @csrf
+                                            <button type="submit" class="link">Kirim Ulang</button>
+                                        </form>
+                                    @endif
                                 @endif
                             </td>
                             <td>{{ $pengalihan->created_at?->locale('id')->translatedFormat('d M Y H:i') ?? '-' }}</td>
-                            <td class="c">
-                                @if ($wa !== null && $wa->status_kirim === 'gagal')
-                                    <form method="POST"
-                                        action="{{ route('admin.pengalihan.notifikasi.ulang', [
-                                            'pengalihan' => $pengalihan->id_pengalihan,
-                                            'notif' => $wa->id_notif,
-                                        ]) }}"
-                                        data-konfirmasi="Kirim ulang notifikasi WhatsApp pengalihan ini?">
-                                        @csrf
-                                        <button type="submit" class="link">Kirim Ulang</button>
-                                    </form>
-                                @else
-                                    <span class="mute">&mdash;</span>
-                                @endif
-                            </td>
                         </tr>
                     @endforeach
                     </tbody>

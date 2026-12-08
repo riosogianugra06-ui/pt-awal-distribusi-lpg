@@ -38,7 +38,8 @@ Test memakai trait `RefreshDatabase`.
 | Feature/SuratAlokasiTest | Total cocok/tidak, validasi, penambahan dengan alasan | US-03 |
 | Feature/PembagianKuotaTest | Simpan, R6 ditolak, alasan wajib, kunci bila ada realisasi, waktu < 10 s untuk 116 pangkalan | US-04, KPI-02 |
 | Feature/JadwalRuteTest | Kuota 0 tidak dijadwalkan, 1 kuota 1 jadwal | US-05 |
-| Feature/NotifikasiWaTest | Http::fake sukses/gagal permanen/timeout/kirim ulang | US-05, KPI-05 |
+| Feature/NotifikasiWaTest | Mode otomatis: Http::fake sukses, gagal permanen, timeout/retry, kirim ulang, tanpa duplikasi, token tidak bocor | US-05, KPI-05 |
+| Feature/ManualWaTest | Mode manual: membuat antrian tanpa dispatch job, tautan `wa.me` dengan pesan terisi, tandai satuan/massal, idempotensi, pembatasan tanggal, notifikasi tambahan kuota, dan penolakan kirim ulang | US-05, US-08, KPI-05 |
 | Feature/RealisasiTest | 125−120 = 5, terkirim > kuota ditolak, ttd wajib, notifikasi admin | US-07 |
 | Feature/PengalihanTest | 120+5 aman, 122+5 ditolak, bulanan, lintas area, besar | US-08 |
 | Feature/AuditChainTest | 5 skenario manipulasi terdeteksi + posisi | US-12, KPI-07 |
@@ -52,7 +53,8 @@ Buat tabel di laporan dengan kolom: ID, skenario, langkah, data uji, hasil yang 
 Minimal satu skenario per kriteria penerimaan US-01 s.d. US-13. Tambahkan:
 
 - Supir memakai ponsel asli (Android, Chrome) lebar 360 px.
-- Pengiriman WhatsApp ke nomor uji: hitung terkirim ÷ dijadwalkan (target ≥ 95%).
+- Mode WhatsApp manual: gunakan nomor uji, tekan **Buka WhatsApp**, pastikan nomor dan pesan terisi, tekan **Kirim** di WhatsApp, lalu **Tandai terkirim**. Uji juga **Tandai Semua Terkirim** dan pastikan status berubah menjadi **Terkirim**.
+- Pengiriman WhatsApp otomatis bila gateway tersedia: hitung terkirim ÷ dijadwalkan (target ≥ 95%).
 - Waktu buka beranda dan KPI (DevTools → Network) ≤ 3 detik.
 - Bandingkan hasil pembagian kuota satu hari dengan hitungan manual admin di Excel (target sama 100%).
 - Pemilik menjalankan Verifikasi Rantai sebelum dan sesudah tim penguji mengubah satu baris lewat phpMyAdmin.

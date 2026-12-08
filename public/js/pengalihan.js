@@ -86,6 +86,10 @@
         if (isi && isi.pangkalan_besar && isi.label) teks.push(isi.label);
 
         if (!teks.length && isi && isi.label) teks.push(isi.label);
+        // Alasan penolakan (mis. penerima sama dengan asal) tampil di baris pertama.
+        if (isi && !isi.aman && !isi.pangkalan_besar && isi.label && teks.indexOf(isi.label) === -1) {
+            teks.unshift(isi.label);
+        }
 
         teks.forEach(function (barisTeks) {
             var div = document.createElement('div');

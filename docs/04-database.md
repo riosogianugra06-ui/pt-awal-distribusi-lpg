@@ -219,9 +219,13 @@ Satu baris saja (id = 1) untuk mengunci rantai saat menambah log secara bersamaa
 
 ## Seeder
 
+Tidak ada seeder khusus go-live. Baris `audit_chain_head` (id=1) sudah dibuat oleh migrasi
+`0001_01_01_000013_create_audit_logs_table`, dan akun Pemilik pertama dibuat lewat
+`php artisan app:buat-pemilik` (interaktif, bukan seeder, agar kata sandi tidak tersimpan di kode).
+
 | Seeder | Kapan | Isi |
 |---|---|---|
-| `ProductionSeeder` | Go-live | Hanya baris `audit_chain_head`. Akun Pemilik pertama dibuat lewat `php artisan app:buat-pemilik` (interaktif, bukan seeder, agar kata sandi tidak tersimpan di kode). |
 | `DemoSeeder` | Lokal / uji coba | 1 pemilik, 1 admin, 4 supir, 4 armada, 116 pangkalan PKL-001…PKL-116 di 4 area (indeks acak yang dinormalisasi agar Σ = 1, frekuensi 2–3, 3 pangkalan besar, nomor WA uji), realisasi historis 6 bulan (Mei–Oktober 2026) untuk KPI dan SES, serta satu SA yang belum dibagi: Reguler Minggu I November 2026 (2–7 November @3.080, total 18.480). Akun demo memakai kata sandi `password` dan **tidak boleh** dijalankan di server produksi (cek `app()->environment('production')` lalu batalkan). |
+| `DataOperasionalLimaBulanSeeder` | Database hosting | Mengisi SA, kuota, jadwal, realisasi, pengalihan, dan notifikasi WA untuk 8 Juli–7 Desember 2026 memakai pangkalan aktif dan armada aktif bersupir yang **sudah ada** (tidak membuat data master). Non-destruktif dan idempoten: tanggal yang sudah punya kuota/jadwal dilewati, tidak menghapus data, dan tidak menulis audit log. |
 
 Data pangkalan asli diimpor admin lewat form (atau CSV bila nanti dibutuhkan); jangan masukkan nama/nomor asli ke repositori.

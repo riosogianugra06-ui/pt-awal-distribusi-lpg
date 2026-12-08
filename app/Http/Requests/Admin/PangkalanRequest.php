@@ -52,7 +52,7 @@ class PangkalanRequest extends FormRequest
             'nama_pangkalan.required' => 'Nama pangkalan wajib diisi.',
             'area.required' => 'Area wajib diisi.',
             'no_wa.required' => 'Nomor WhatsApp wajib diisi.',
-            'no_wa.regex' => 'Nomor WhatsApp harus dinormalisasi ke format 62xxxxxxxxxx (minimal 10 digit setelah 62, maksimal 13 digit).',
+            'no_wa.regex' => 'Nomor WhatsApp harus dinormalisasi ke format 62xxxxxxxxxx (8 sampai 13 digit setelah 62).',
             'frekuensi_kirim.required' => 'Frekuensi kirim wajib diisi.',
             'frekuensi_kirim.between' => 'Frekuensi kirim harus antara 1 dan 7.',
         ];

@@ -10,6 +10,7 @@ use Illuminate\View\View;
 
 /**
  * Prediksi kebutuhan kuota dengan SES (US-11, halaman 10 docs/07-antarmuka.md).
+ * Nilai alpha dipilih otomatis oleh server berdasarkan MAPE terkecil.
  *
  * Halaman hanya membaca data lewat SesService. Tidak ada penyimpanan dan tidak
  * ada perubahan kuota. Grafik dirender Blade sebagai SVG di server; tanpa
@@ -36,9 +37,6 @@ class PrediksiController extends Controller
         }
 
         $periode = $data['periode'] ?? 'bulanan';
-        $alpha = isset($data['alpha']) && $data['alpha'] !== null
-            ? (float) $data['alpha']
-            : 0.5;
 
         $deret = $pilihan !== null
             ? $this->ses->deretAktual($pilihan->id_pangkalan, $periode)
@@ -48,16 +46,16 @@ class PrediksiController extends Controller
         $x = array_map(static fn (array $baris): float => (float) $baris['total'], $deret);
 
         $hasil = null;
-        $grid = null;
-        $ma3 = null;
+        $alpha = null;
         $grafik = null;
         $labelPeriodeBerikut = null;
 
         if ($cukup) {
-            $f = $this->ses->ses($x, $alpha);
-            $mape = $this->ses->mape($x, $f);
+            // Alpha dipilih otomatis di server: MAPE terkecil dari 0,1 sampai 0,9.
             $grid = $this->ses->gridAlpha($x);
-            $ma3 = $this->ses->movingAverage3($x);
+            $alpha = $grid['terbaik']['alpha'];
+            $f = $grid['terbaik']['f'];
+            $mape = $grid['terbaik']['mape'];
 
             $mulaiBerikut = $this->ses->mulaiPeriodeBerikutnya($deret, $periode);
             $labelPeriodeBerikut = $mulaiBerikut !== null
@@ -82,8 +80,6 @@ class PrediksiController extends Controller
             'deret' => $deret,
             'cukup' => $cukup,
             'hasil' => $hasil,
-            'grid' => $grid,
-            'ma3' => $ma3,
             'grafik' => $grafik,
             'labelPeriodeBerikut' => $labelPeriodeBerikut,
         ]);
@@ -167,12 +163,13 @@ class PrediksiController extends Controller
             ];
         }
 
+        // Label sumbu X hanya untuk periode aktual. Titik prediksi diberi
+        // penanda tersendiri, tanpa teks "Prediksi" di ujung grafik.
         $labelX = [];
-        for ($i = 0; $i <= $n; $i++) {
+        for ($i = 0; $i < $n; $i++) {
             $labelX[] = [
                 'x' => round($posisiX($i), 2),
-                'teks' => $i < $n ? 'P'.($i + 1) : 'Prediksi',
-                'prediksi' => $i === $n,
+                'teks' => 'P'.($i + 1),
             ];
         }
 
@@ -190,6 +187,7 @@ class PrediksiController extends Controller
             'aktual_points' => $gabung($titikAktual),
             'prediksi_points' => $gabung($titikPrediksi),
             'aktual_titik' => $titikAktual,
+            'prediksi_titik' => $titikPrediksi,
             'label_x' => $labelX,
             'titik_prediksi' => $titikPrediksi[count($titikPrediksi) - 1],
         ];

@@ -79,6 +79,8 @@ class PengalihanController extends Controller
             'batasBulanan' => (int) config('kuota.batas_bulanan'),
         ];
 
+        $modeManual = $this->notifikasi->modeManual();
+
         return view('admin.pengalihan.index', compact(
             'opsiTanggal',
             'tanggal',
@@ -92,6 +94,7 @@ class PengalihanController extends Controller
             'jumlahAwal',
             'cekAwal',
             'dataHalaman',
+            'modeManual',
         ));
     }
 
@@ -170,13 +173,15 @@ class PengalihanController extends Controller
 
         $tanggal = $pengalihan->tanggal->toDateString();
 
+        $pesan = 'Pengalihan '.$pengalihan->jumlah_dialihkan.' tabung ke '.
+            $tujuan->kode_pangkalan.' tersimpan.';
+        $pesan .= $this->notifikasi->modeManual()
+            ? ' Notifikasi WhatsApp tambahan kuota siap dikirim manual.'
+            : ' Notifikasi WhatsApp tambahan kuota diantrekan.';
+
         return redirect()
             ->route('admin.pengalihan.index', ['tanggal' => $tanggal])
-            ->with(
-                'status',
-                'Pengalihan '.$pengalihan->jumlah_dialihkan.' tabung ke '.
-                $tujuan->kode_pangkalan.' tersimpan. Notifikasi WhatsApp tambahan kuota diantrekan.'
-            );
+            ->with('status', $pesan);
     }
 
     public function kirimUlang(Request $request, Pengalihan $pengalihan, NotifikasiWa $notif): RedirectResponse
@@ -199,6 +204,34 @@ class PengalihanController extends Controller
                 'tanggal' => $pengalihan->tanggal->toDateString(),
             ])
             ->with('status', 'Notifikasi WhatsApp diantrekan ulang dan dicatat pada audit log.');
+    }
+
+    /**
+     * Tandai notifikasi tambahan kuota sebagai sudah dikirim lewat WhatsApp.
+     */
+    public function tandaiTerkirim(Request $request, Pengalihan $pengalihan, NotifikasiWa $notif): RedirectResponse
+    {
+        if (
+            (int) $notif->id_pengalihan !== (int) $pengalihan->id_pengalihan
+            || $notif->jenis_notif !== 'tambahan_kuota'
+        ) {
+            abort(404);
+        }
+
+        if (! $this->notifikasi->modeManual()) {
+            return back()->withErrors([
+                'notifikasi' => 'Tandai terkirim hanya tersedia pada mode WhatsApp manual.',
+            ]);
+        }
+
+        $this->notifikasi->tandaiTerkirim($request->user(), $notif);
+
+        return redirect()
+            ->route('admin.pengalihan.index', [
+                'tanggal' => $pengalihan->tanggal->toDateString(),
+                'tab' => 'pengalihan',
+            ])
+            ->with('status', 'Notifikasi tambahan kuota ditandai terkirim.');
     }
 
     private function tanggalValid(?string $tanggal): ?string

@@ -39,7 +39,8 @@ dan **wajib dijadikan test** (lihat `10-pengujian.md`).
 - Given Admin di halaman Data Master, when menyimpan pangkalan baru dengan nama, area, dan nomor WhatsApp valid, then data muncul pada daftar dan hasil pencarian.
 - Given nomor WhatsApp kosong atau tidak valid, when menyimpan, then data ditolak dengan pesan pada kolom yang salah.
 - Tambahan: daftar pangkalan punya pencarian (kode/nama), filter area, paginasi; perubahan **indeks, frekuensi kirim, atau penanda pangkalan besar** tercatat di audit log dengan alasan.
-- Tambahan: menghapus pangkalan/armada/supir yang sudah punya riwayat kuota atau jadwal **tidak** menghapus baris, melainkan mengubah status menjadi nonaktif.
+- Tambahan: menghapus supir/armada yang sudah punya riwayat jadwal/realisasi **tidak** menghapus baris, melainkan mengubah status menjadi nonaktif.
+- Tambahan: khusus **pangkalan**, tombol Hapus menghapus permanen baris pangkalan beserta seluruh data terkait (kuota harian, jadwal/rute, realisasi, pengalihan, notifikasi WhatsApp, indeks bulanan, pengambilan historis). Tidak ada mode nonaktif otomatis untuk pangkalan. Setiap baris yang terhapus dicatat di audit log sebagai aksi `hapus` beserta nilai lamanya.
 
 ## US-03 Input SA
 *Sebagai Admin, saya ingin memasukkan SA dari Pertamina per tanggal, sehingga tidak perlu mengetik ulang ke Excel.*
@@ -66,8 +67,10 @@ dan **wajib dijadikan test** (lihat `10-pengujian.md`).
 ## US-05 Jadwal rute dan notifikasi
 *Sebagai Admin, saya ingin menetapkan rute dan mengirim jadwal ke pangkalan, sehingga pangkalan tahu kapan gas datang.*
 
-- Given kuota harian sudah dihitung, when Admin menetapkan rute armada dan menekan **Kirim Notifikasi**, then setiap pangkalan pada rute menerima WhatsApp berisi tanggal dan jumlah tabung, dan status **Terkirim / Gagal / Menunggu** tampil.
-- Given pesan berstatus Gagal, when Admin menekan **Kirim Ulang**, then sistem mengirim ulang pesan itu.
+- Given kuota harian sudah dihitung, when Admin menetapkan rute armada dan menekan **Siapkan Notifikasi WhatsApp**, then pesan untuk setiap pangkalan pada rute dibuat dan halaman **Antrian WhatsApp** terbuka; admin membuka tautan `wa.me` per pangkalan, mengirim dari WhatsApp, lalu menandai **Terkirim**.
+- Given `WA_MODE=otomatis`, when Admin menekan **Kirim Notifikasi**, then pesan dikirim lewat gateway dan status **Terkirim / Gagal / Menunggu** tampil.
+- Given mode manual, then status **menunggu** dibaca **Belum dikirim**, tombol **Tandai terkirim** tersedia per baris dan sekaligus, serta **Kirim Ulang** tidak ditampilkan.
+- Given pesan berstatus Gagal pada mode otomatis, when Admin menekan **Kirim Ulang**, then sistem mengirim ulang pesan itu.
 - Tambahan: satu kuota (pangkalan pada tanggal itu) hanya boleh masuk satu rute; pangkalan dengan kuota 0 tidak bisa dijadwalkan.
 
 ## US-06 Jadwal hari ini (supir)
@@ -87,7 +90,7 @@ dan **wajib dijadikan test** (lihat `10-pengujian.md`).
 ## US-08 Pengalihan sisa kuota
 *Sebagai Admin, saya ingin mengalihkan sisa kuota ke pangkalan lain, sehingga kuota tidak terbuang dan pengalihan tercatat.*
 
-- Given pangkalan asal punya sisa 5 dan penerima tetap ≤ 125/hari dan ≤ 2.900/bulan setelah menerima, when Admin menekan **Alihkan**, then pengalihan tersimpan dan WhatsApp terkirim ke penerima (boleh beda area).
+- Given pangkalan asal punya sisa 5 dan penerima tetap ≤ 125/hari dan ≤ 2.900/bulan setelah menerima, when Admin menekan **Alihkan**, then pengalihan tersimpan dan notifikasi tambahan kuota dibuat untuk penerima (mode manual: siap dikirim lewat tautan; mode otomatis: diantrekan ke gateway).
 - Given penerima akan melampaui salah satu batas, then peringatan tampil dan pengalihan **tidak** disimpan.
 - Tambahan: jumlah dialihkan ≤ sisa yang belum dialihkan; penerima ≠ pangkalan asal.
 
@@ -107,7 +110,7 @@ dan **wajib dijadikan test** (lihat `10-pengujian.md`).
 ## US-11 Prediksi SES
 *Sebagai Pemilik, saya ingin melihat prediksi kebutuhan kuota pangkalan, sehingga saya dapat mengantisipasi periode berikutnya.*
 
-- Given pangkalan punya realisasi minimal 3 periode, when memilih pangkalan dan alpha lalu **Hitung Prediksi**, then prediksi periode berikutnya dan MAPE tampil.
+- Given pangkalan punya realisasi minimal 3 periode, when memilih pangkalan dan periode lalu **Hitung Prediksi**, then sistem memilih α terbaik otomatis dan prediksi periode berikutnya serta MAPE tampil.
 - Given data < 3 periode, then pesan **"Data belum cukup untuk prediksi"** tampil tanpa angka prediksi.
 
 ## US-12 Verifikasi rantai

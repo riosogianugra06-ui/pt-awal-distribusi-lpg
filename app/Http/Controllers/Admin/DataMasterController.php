@@ -102,9 +102,9 @@ class DataMasterController extends Controller
 
     public function destroyPangkalan(Request $request, Pangkalan $pangkalan): RedirectResponse
     {
-        $this->service->nonaktifkanPangkalan($request->user(), $pangkalan, $request->input('alasan'));
+        $this->service->hapusPangkalan($request->user(), $pangkalan, $request->input('alasan'));
 
-        return redirect()->route('admin.pangkalan.index', ['tab' => 'pangkalan'])->with('status', 'Data pangkalan dinonaktifkan/dihapus sesuai riwayat.');
+        return redirect()->route('admin.pangkalan.index', ['tab' => 'pangkalan'])->with('status', 'Data pangkalan beserta seluruh riwayatnya berhasil dihapus.');
     }
 
     public function storeSupir(SupirRequest $request): RedirectResponse

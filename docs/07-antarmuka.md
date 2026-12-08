@@ -94,6 +94,8 @@ Pemetaan enum ke tampilan:
 
 - < 860 px: sidebar berubah menjadi baris menu horizontal yang bisa digeser, `.grid2` jadi satu kolom.
 - Halaman supir memakai `.phonewrap > .phone` (lebar 360 px). Di layar ≤ 480 px bingkai ponsel hilang dan konten penuh layar.
+  Mulai 720 px panel melebar (maks 900 px) dan daftar kunjungan menjadi dua kolom; halaman detail
+  memakai dua kolom (informasi kiri, form kanan) mulai 900 px.
 - Tabel lebar (116 pangkalan) tetap di dalam `.tw` yang bisa digulir, bukan memecah tata letak.
 
 ## Peta halaman → acuan desain → view Blade
@@ -149,8 +151,15 @@ sebelum disimpan, serta jumlah yang sudah dibagi ke pangkalan.
 (ditolak bila total > SA), Lanjut ke Jadwal Rute. `.note` di bawah tabel berisi rumus. Baris yang sudah punya realisasi dikunci.
 
 ### 06 Jadwal Rute dan Notifikasi
-(1) tanggal, armada, supir; (2) urutan kunjungan (naik/turun); (3) status WA Terkirim / Gagal / Menunggu;
-(4) Kirim Notifikasi WhatsApp; (5) Kirim Ulang untuk yang gagal. Status diperbarui otomatis tiap 10 detik saat ada yang Menunggu.
+(1) tanggal, armada, supir; (2) urutan kunjungan (naik/turun); (3) status WA Terkirim / Gagal / Menunggu
+(mode manual: **Belum dikirim**); (4) **Siapkan Notifikasi WhatsApp** (mode manual) atau **Kirim Notifikasi**
+(mode otomatis); (5) **Kirim Ulang** untuk yang gagal (hanya mode otomatis). Mode otomatis memperbarui status
+otomatis tiap 10 detik saat ada yang Menunggu; mode manual tidak memakai polling.
+
+**Antrian WhatsApp** (`/admin/jadwal/{tanggal}/antrian-wa`, hanya mode manual): (1) ringkasan tanggal, total pesan,
+dan progress terkirim; (2) daftar per armada berisi urutan, pangkalan, kuota, nomor, status, dan aksi;
+(3) tombol **Buka WhatsApp** (tautan `wa.me`) dan **Tandai terkirim** per baris; (4) **Tandai Semua Terkirim**
+dengan konfirmasi; (5) bagian terpisah untuk notifikasi tambahan kuota dari pengalihan pada tanggal itu.
 
 ### 07 Supir (ponsel)
 (1) daftar pangkalan berurutan beserta kuota (`.item`); (2) tombol Konfirmasi; (3) kotak centang "TTD surat jalan sudah diterima";
@@ -163,14 +172,15 @@ setelah (3) dicentang dan jumlah ≤ kuota; tombol Kembali.
 Tab Realisasi menampilkan daftar realisasi + tombol Koreksi (dialog alasan).
 
 ### 09 KPI Dashboard
-(1) filter tanggal dan area; (2) kartu kuota terjadwal, realisasi, sisa, pengalihan; (3) realisasi per area;
-(4) tingkat pengambilan per pangkalan 30 hari; (5) rasio ambil, hari penuh, indeks 3 bulan, status batas ("Lewat").
-Tanpa skor. Admin melihat tombol "Pakai indeks saran".
+(1) filter tanggal dan area; (2) kartu kuota terjadwal, realisasi, rasio ambil keseluruhan, pengalihan (kartu sisa kuota ditiadakan); (3) realisasi per area (grafik batang horisontal tabung);
+(4) tingkat pengambilan per pangkalan 30 hari; (5) kolom tabel: Pangkalan, Realisasi, Tidak diambil, Rasio ambil, Hari penuh, Indeks, Batas ("Lewat").
+Tanpa skor atau peringkat otomatis. Urutkan: Kode pangkalan, Rasio ambil terendah, Tidak diambil terbanyak. Filter batas: Semua / Lewat batas saja.
 
 ### 10 Prediksi SES
-(1) pangkalan; (2) alpha + "Pakai α terbaik"; (3) grafik aktual (navy) vs prediksi (oranye putus-putus) + `.legend`;
-(4) prediksi periode berikutnya; (5) MAPE (+ α terbaik, MAPE Moving Average 3); (6) `.box.warn` "Data belum cukup untuk prediksi"
-bila < 3 periode, tanpa angka.
+(1) pangkalan; (2) periode data; (3) satu tombol **Hitung Prediksi** — α terbaik dipilih otomatis oleh server;
+(4) grafik aktual (navy) vs prediksi (oranye putus-putus) + `.legend`; (5) prediksi periode berikutnya dan MAPE α terbaik;
+(6) `.box.warn` "Data belum cukup untuk prediksi" bila < 3 periode, tanpa angka.
+Tanpa pilihan α, kartu α terbaik, dan kartu Moving Average 3 (revisi dosen).
 
 ### 12 Audit Log
 (1) tombol Verifikasi Rantai; (2) kolom hash `.hash` tiap baris; (3) `.box.ok` rantai utuh; (4) `.box.bad` dengan nomor baris pertama

@@ -86,6 +86,100 @@ class LoginTest extends TestCase
         ]);
 
         $response->assertStatus(429);
+        $response->assertSee('429 — Terlalu Banyak Permintaan');
+        $response->assertSee('detik sebelum mencoba login kembali');
+        $response->assertSee('countdown-timer');
+        $response->assertSee('data-detik="61"', false);
+        $response->assertSee('Kembali ke Halaman Login');
+    }
+
+    public function test_satu_kali_salah_sandi_tidak_menampilkan_hitung_mundur(): void
+    {
+        $username = 'satu_salah_'.bin2hex(random_bytes(4));
+
+        RateLimiter::clear(md5('login'.$username.'|127.0.0.1'));
+        RateLimiter::clear(md5('loginip|127.0.0.1'));
+
+        $this->post('/login', [
+            'username' => $username,
+            'password' => 'salah',
+        ])->assertSessionHasErrors(['username' => 'Username atau kata sandi salah']);
+
+        $response = $this->get('/login');
+
+        $response->assertOk();
+        $response->assertDontSee('Terlalu banyak percobaan masuk');
+        $response->assertDontSee('countdown-login');
+    }
+
+    public function test_lima_kali_salah_belum_menampilkan_hitung_mundur(): void
+    {
+        $username = 'lima_salah_'.bin2hex(random_bytes(4));
+
+        RateLimiter::clear(md5('login'.$username.'|127.0.0.1'));
+        RateLimiter::clear(md5('loginip|127.0.0.1'));
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'username' => $username,
+                'password' => 'salah',
+            ])->assertSessionHasErrors(['username' => 'Username atau kata sandi salah']);
+        }
+
+        $response = $this->get('/login');
+
+        $response->assertOk();
+        $response->assertDontSee('Terlalu banyak percobaan masuk');
+        $response->assertDontSee('countdown-login');
+        $response->assertDontSee('throttle-countdown.js');
+    }
+
+    public function test_halaman_login_menampilkan_durasi_saat_terkena_pembatasan(): void
+    {
+        $response = $this->withCookie('login_throttle_sampai', (string) (time() + 61))
+            ->get('/login');
+
+        $response->assertOk();
+        $response->assertSee('Terlalu banyak percobaan masuk');
+        $response->assertSee('countdown-login');
+        $response->assertSee('data-detik="61"', false);
+        $response->assertSee('throttle-countdown.js');
+    }
+
+    public function test_respons_429_menyertakan_cookie_dan_pesan_durasi(): void
+    {
+        RateLimiter::clear('admin_test|127.0.0.1');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'username' => 'admin_test',
+                'password' => 'salah',
+            ]);
+        }
+
+        $res429 = $this->post('/login', [
+            'username' => 'admin_test',
+            'password' => 'salah',
+        ]);
+
+        $res429->assertStatus(429);
+        $res429->assertCookie('login_throttle_sampai');
+        $res429->assertSee('429 — Terlalu Banyak Permintaan');
+        $res429->assertSee('countdown-timer');
+        $res429->assertSee('data-detik="61"', false);
+        $res429->assertHeader('Retry-After', '61');
+
+        $cookie = $res429->getCookie('login_throttle_sampai');
+        $this->assertNotNull($cookie);
+        $this->assertEqualsWithDelta(time() + 61, (int) $cookie->getValue(), 1);
+
+        // Buka halaman login dengan membawa cookie yang diberikan respons 429
+        $resLogin = $this->withCookie('login_throttle_sampai', $cookie->getValue())
+            ->get('/login');
+        $resLogin->assertOk();
+        $resLogin->assertSee('countdown-login');
+        $resLogin->assertSee('data-detik="61"', false);
+        $resLogin->assertSee('throttle-countdown.js');
     }
 
     public function test_satu_ip_dibatasi_20_percobaan_per_menit_walau_username_berbeda(): void

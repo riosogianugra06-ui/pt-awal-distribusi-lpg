@@ -229,11 +229,13 @@ menyesuaikan **usulan kuota** di halaman Pembagian Kuota dengan alasan. **Tidak 
 - **Minimal 3 periode**; kurang → "Data belum cukup untuk prediksi", tanpa angka.
 - Rumus: F(1) = X(1); F(t+1) = α·X(t) + (1 − α)·F(t).
 - MAPE = rata-rata |X(t) − F(t)| ÷ X(t) × 100% untuk t = 2..n, **lewati X(t) = 0**.
-- Prediksi periode berikutnya = F(n+1), ditampilkan dibulatkan ke integer (tabung) dan nilai asli 2 desimal.
-- **Pemilihan α**: coba 0,1; 0,2; …; 0,9 → ambil MAPE terkecil (seri: ambil α terkecil). Pengguna juga boleh memilih α
-  manual; tampilkan MAPE α pilihan **dan** α terbaik.
+- Prediksi periode berikutnya = F(n+1), ditampilkan dibulatkan ke integer (tabung).
+- **Tampilan MAPE = 2 desimal** (revisi dosen), mis. MAPE 3,5392% ditampilkan **3,54%**. Nilai 4 desimal pada tabel
+  contoh di bawah adalah angka perhitungan untuk pengujian, bukan format tampilan halaman.
+- **Pemilihan α**: coba 0,1; 0,2; …; 0,9 → ambil MAPE terkecil (seri: ambil α terkecil). Nilai α dipilih **otomatis oleh
+  server**; pengguna tidak memilih α dan halaman hanya memakai satu tombol **Hitung Prediksi** (revisi dosen).
 - **Pembanding (KPI-09)**: Moving Average 3 periode, F(t) = rata-rata X(t−3..t−1) untuk t ≥ 4, MAPE dihitung sama.
-  Tampilkan apa adanya (jangan dimanipulasi agar SES menang).
+  Rumus tetap tersedia di `SesService` dan diuji, tetapi kartu pembanding **tidak ditampilkan** di halaman (revisi dosen).
 - Hasil prediksi **tidak** mengubah kuota apa pun.
 
 ### Contoh (fixture test `SesServiceTest`)
@@ -248,7 +250,7 @@ X = [310, 295, 320, 305, 330, 315] (6 bulan).
 | 0,9 | 310,00; 296,50; 317,65; 306,26; 327,63; **316,26** | 5,5554% | 316,26 → 316 |
 
 α terbaik = **0,1** (MAPE 3,5392%). Moving Average 3 → MAPE **3,0739%**, prediksi 316,67.
-(Pada data ini MA lebih kecil; itu wajar dan dilaporkan apa adanya.)
+(Angka MA dipakai sebagai fixture uji service, tidak ditampilkan pada halaman prediksi.)
 
 Data X = [310, 295] → "Data belum cukup untuk prediksi".
 

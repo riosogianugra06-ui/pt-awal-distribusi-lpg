@@ -87,6 +87,17 @@ Route::middleware('auth')->group(function () {
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->where('notif', '[0-9]+')
             ->name('jadwal.notifikasi.ulang');
+        // Mode manual: antrian wa.me, tandai terkirim satu per satu atau sekaligus.
+        Route::get('/jadwal/{tanggal}/antrian-wa', [JadwalRuteController::class, 'antrianWa'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.antrian');
+        Route::post('/jadwal/{tanggal}/notifikasi/terkirim-semua', [JadwalRuteController::class, 'tandaiSemuaTerkirim'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->name('jadwal.notifikasi.terkirim-semua');
+        Route::post('/jadwal/{tanggal}/notifikasi/{notif}/terkirim', [JadwalRuteController::class, 'tandaiTerkirim'])
+            ->where('tanggal', '\d{4}-\d{2}-\d{2}')
+            ->where('notif', '[0-9]+')
+            ->name('jadwal.notifikasi.terkirim');
         Route::get('/jadwal/{tanggal}/status', [JadwalRuteController::class, 'status'])
             ->where('tanggal', '\d{4}-\d{2}-\d{2}')
             ->name('jadwal.status');
@@ -110,6 +121,10 @@ Route::middleware('auth')->group(function () {
             ->where('pengalihan', '[0-9]+')
             ->where('notif', '[0-9]+')
             ->name('pengalihan.notifikasi.ulang');
+        Route::post('/pengalihan/{pengalihan}/notifikasi/{notif}/terkirim', [PengalihanController::class, 'tandaiTerkirim'])
+            ->where('pengalihan', '[0-9]+')
+            ->where('notif', '[0-9]+')
+            ->name('pengalihan.notifikasi.terkirim');
 
         // Notifikasi database sisa kuota. Membuka daftar sekaligus menandai
         // seluruh notifikasi admin sebagai sudah dibaca.

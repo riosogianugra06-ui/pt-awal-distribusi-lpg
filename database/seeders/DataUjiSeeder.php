@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Data uji STQA untuk dijalankan di lokal saja.
@@ -46,6 +47,7 @@ class DataUjiSeeder extends Seeder
         }
 
         $this->bersihkanDataLama();
+        $this->resetLoginThrottleLokal();
         $this->siapkanAkun();
 
         $dummy = new DataDummyTigaBulanSeeder();
@@ -126,6 +128,22 @@ class DataUjiSeeder extends Seeder
             $user->status = $baris['status'];
             $user->no_telepon = $baris['telepon'];
             $user->save();
+        }
+    }
+
+    /**
+     * Percobaan login disimpan di cache, sehingga tidak ikut terhapus saat
+     * tabel data uji di-reset. Bersihkan kunci IP lokal agar TC-003 selalu
+     * dimulai dari percobaan pertama.
+     */
+    private function resetLoginThrottleLokal(): void
+    {
+        foreach (['127.0.0.1', 'localhost', '::1'] as $ip) {
+            RateLimiter::clear(md5('loginip|'.$ip));
+
+            foreach (['admin', 'pemilik', 'admin2', 'supir1', 'supir2', 'supir3', 'supir4'] as $username) {
+                RateLimiter::clear(md5('login'.$username.'|'.$ip));
+            }
         }
     }
 

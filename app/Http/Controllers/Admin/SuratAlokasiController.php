@@ -147,7 +147,7 @@ class SuratAlokasiController extends Controller
                     ? (string) $lamaKeterangan[$i]
                     : '';
                 $baris[] = [
-                    'tanggal' => $tanggal ?? (string) $tgl,
+                    'tanggal' => $tanggal?->format('Y-m-d') ?? (string) $tgl,
                     'hari' => $tanggal !== null ? $this->namaHari($tanggal) : '-',
                     'jumlah' => $jumlah,
                     'keterangan' => $keterangan,

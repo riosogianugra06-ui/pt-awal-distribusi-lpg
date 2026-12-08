@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Proksi Tepercaya
+    |--------------------------------------------------------------------------
+    |
+    | Daftar IP/CIDR proksi (Cloudflare, load balancer, reverse proxy) yang
+    | boleh mengirim header X-Forwarded-*. Pisahkan dengan koma. Kosongkan bila
+    | aplikasi diakses langsung agar IP pengguna tidak bisa dipalsukan.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

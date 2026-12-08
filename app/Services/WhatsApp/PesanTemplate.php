@@ -57,6 +57,19 @@ class PesanTemplate
             'Informasi waktu pengantaran akan disampaikan oleh admin. Terima kasih.';
     }
 
+    /**
+     * Tautan click-to-chat WhatsApp dengan pesan yang sudah terisi.
+     *
+     * Nomor wajib format 62xxxxxxxxxx tanpa tanda baca. Pesan di-encode agar
+     * baris baru dan spasi tetap terbaca; admin tetap menekan Kirim sendiri.
+     */
+    public static function tautanWhatsApp(string $nomor62, string $pesan): string
+    {
+        $nomor = preg_replace('/\D+/', '', $nomor62) ?? '';
+
+        return 'https://wa.me/'.$nomor.'?text='.rawurlencode($pesan);
+    }
+
     private static function tanggalIndonesia(mixed $tanggal): string
     {
         return Carbon::parse($tanggal)

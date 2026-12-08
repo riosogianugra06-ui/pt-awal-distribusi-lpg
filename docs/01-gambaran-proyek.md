@@ -70,7 +70,7 @@ Teknik inti per konsentrasi:
 | KPI-01 | Hasil RBR sama dengan hitungan manual | 100% kasus uji |
 | KPI-02 | Waktu hitung kuota 116 pangkalan | ≤ 10 detik |
 | KPI-03 | Waktu tampil halaman utama | ≤ 3 detik |
-| KPI-05 | WhatsApp terkirim ÷ dijadwalkan | ≥ 95% |
+| KPI-05 | WhatsApp terkirim ÷ dijadwalkan (status `terkirim`, termasuk yang ditandai manual) | ≥ 95% |
 | KPI-07 | Ubah/hapus/sisip baris audit log terdeteksi | 100% |
 | KPI-08 | Akses lintas peran ditolak (HTTP 403) | 100% |
 | KPI-09 | MAPE SES vs Moving Average | SES lebih kecil (dilaporkan apa adanya) |

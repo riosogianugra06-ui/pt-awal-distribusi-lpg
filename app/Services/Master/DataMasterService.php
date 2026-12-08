@@ -111,32 +111,104 @@ class DataMasterService
         ];
     }
 
-    public function nonaktifkanPangkalan(User $actor, Pangkalan $pangkalan, ?string $alasan = null): Pangkalan
+    /**
+     * Hapus pangkalan secara permanen beserta seluruh riwayat yang terkait.
+     *
+     * Kebijakan operasional: tombol Hapus pada Data Master harus benar-benar
+     * menghapus baris pangkalan, bukan mengubah status menjadi nonaktif.
+     * Karena semua tabel riwayat memakai FK `restrictOnDelete`, urutan hapus
+     * wajib dari anak terdalam ke induk. Setiap baris yang terhapus dicatat
+     * di audit log dengan aksi `hapus`.
+     */
+    public function hapusPangkalan(User $actor, Pangkalan $pangkalan, ?string $alasan = null): Pangkalan
     {
-        if ($this->pangkalanPunyaRiwayat($pangkalan)) {
+        return DB::transaction(function () use ($actor, $pangkalan, $alasan) {
+            $alasan ??= 'Hapus permanen pangkalan';
+            $idPangkalan = (int) $pangkalan->id_pangkalan;
+
+            $idKuota = DB::table('kuota_harian')
+                ->where('id_pangkalan', $idPangkalan)
+                ->pluck('id_kuota')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            $idJadwal = $idKuota === [] ? [] : DB::table('jadwal_rute')
+                ->whereIn('id_kuota', $idKuota)
+                ->pluck('id_jadwal')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            $idRealisasi = $idJadwal === [] ? [] : DB::table('realisasi')
+                ->whereIn('id_jadwal', $idJadwal)
+                ->pluck('id_realisasi')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            // Pengalihan yang diterima pangkalan ini, ditambah pengalihan yang
+            // berasal dari realisasi jadwal pangkalan ini (FK ke realisasi).
+            $queryPengalihan = DB::table('pengalihan')->where('id_pangkalan_tujuan', $idPangkalan);
+            if ($idRealisasi !== []) {
+                $queryPengalihan->orWhereIn('id_realisasi', $idRealisasi);
+            }
+            $idPengalihan = $queryPengalihan
+                ->pluck('id_pengalihan')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            // Notifikasi yang menunjuk pangkalan ini, jadwalnya, atau pengalihannya.
+            $queryNotif = DB::table('notifikasi_wa')->where('id_pangkalan', $idPangkalan);
+            if ($idJadwal !== []) {
+                $queryNotif->orWhereIn('id_jadwal', $idJadwal);
+            }
+            if ($idPengalihan !== []) {
+                $queryNotif->orWhereIn('id_pengalihan', $idPengalihan);
+            }
+            $idNotif = $queryNotif
+                ->pluck('id_notif')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            // Urutan hapus mengikuti arah FK: notifikasi -> pengalihan ->
+            // realisasi -> jadwal -> kuota -> indeks/pengambilan -> pangkalan.
+            $this->hapusBarisDenganAudit($actor, 'notifikasi_wa', 'id_notif', $idNotif, $alasan);
+            $this->hapusBarisDenganAudit($actor, 'pengalihan', 'id_pengalihan', $idPengalihan, $alasan);
+            $this->hapusBarisDenganAudit($actor, 'realisasi', 'id_realisasi', $idRealisasi, $alasan);
+            $this->hapusBarisDenganAudit($actor, 'jadwal_rute', 'id_jadwal', $idJadwal, $alasan);
+            $this->hapusBarisDenganAudit($actor, 'kuota_harian', 'id_kuota', $idKuota, $alasan);
+
+            $idIndeks = DB::table('indeks_bulanan')->where('id_pangkalan', $idPangkalan)->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+            $idPengambilan = DB::table('pengambilan_historis')->where('id_pangkalan', $idPangkalan)->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+            $this->hapusBarisDenganAudit($actor, 'indeks_bulanan', 'id', $idIndeks, $alasan);
+            $this->hapusBarisDenganAudit($actor, 'pengambilan_historis', 'id', $idPengambilan, $alasan);
+
             $lama = $pangkalan->getAttributes();
-            $pangkalan->status = 'nonaktif';
-            $pangkalan->save();
-            $this->auditLogger->catat($actor, 'pangkalan', $pangkalan->id_pangkalan, 'ubah', $this->mapPangkalanAudit($lama), $this->mapPangkalanAudit($pangkalan->getAttributes()), $alasan ?? 'Nonaktifkan (punya riwayat)');
+            $pangkalan->delete();
+            $this->auditLogger->catat($actor, 'pangkalan', $idPangkalan, 'hapus', $this->mapPangkalanAudit($lama), null, $alasan);
 
             return $pangkalan;
-        }
-        $pangkalan->delete();
-
-        return $pangkalan;
+        });
     }
 
-    private function pangkalanPunyaRiwayat(Pangkalan $pangkalan): bool
+    /**
+     * Catat audit lalu hapus baris berdasarkan daftar id. Nama tabel dan kolom
+     * kunci berasal dari konstanta internal, bukan input pengguna.
+     *
+     * @param  array<int, int>  $ids
+     */
+    private function hapusBarisDenganAudit(User $actor, string $tabel, string $kunci, array $ids, string $alasan): void
     {
-        if ($pangkalan->kuotaHarian()->exists()) {
-            return true;
-        }
-        if ($pangkalan->pengalihanDiterima()->exists()) {
-            return true;
-        }
+        foreach (array_chunk($ids, 100) as $chunk) {
+            $baris = DB::table($tabel)->whereIn($kunci, $chunk)->get();
 
-        // juga cek relasi lain jika ada via notifikasi
-        return false;
+            foreach ($baris as $row) {
+                $dataLama = (array) $row;
+                $id = (int) $dataLama[$kunci];
+                unset($dataLama['created_at'], $dataLama['updated_at']);
+                $this->auditLogger->catat($actor, $tabel, $id, 'hapus', $dataLama, null, $alasan);
+            }
+
+            DB::table($tabel)->whereIn($kunci, $chunk)->delete();
+        }
     }
 
     /**
@@ -152,6 +224,8 @@ class DataMasterService
                 $supir->status = $data['status'] ?? 'aktif';
             }
 
+            $lama = $isNew ? null : $this->mapSupirAudit($supir);
+
             $supir->nama = $data['nama'];
             $supir->username = strtolower($data['username']);
             if (! empty($data['password'])) {
@@ -163,48 +237,57 @@ class DataMasterService
             if (array_key_exists('status', $data)) {
                 $supir->status = $data['status'];
             }
+            $sandiDiganti = ! $isNew && ! empty($data['password']);
             $supir->save();
 
+            if ($sandiDiganti || (! $isNew && $supir->status === 'nonaktif')) {
+                // Sesi lama supir (mis. di HP yang hilang) harus berakhir setelah
+                // kata sandinya diganti admin atau akunnya dinonaktifkan.
+                DB::table('sessions')->where('user_id', $supir->id_user)->delete();
+            }
+
             $aksi = $isNew ? 'tambah' : 'ubah';
-            $lama = $isNew ? null : null;
-            $baru = [
-                'nama' => $supir->nama,
-                'username' => $supir->username,
-                'role' => $supir->role,
-                'no_telepon' => $supir->no_telepon,
-                'status' => $supir->status,
-            ];
+            $baru = $this->mapSupirAudit($supir);
             $this->auditLogger->catat($actor, 'users', $supir->id_user, $aksi, $lama, $baru, $data['alasan'] ?? null);
 
             return $supir;
         });
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapSupirAudit(User $supir): array
+    {
+        return [
+            'nama' => $supir->nama,
+            'username' => $supir->username,
+            'role' => $supir->role,
+            'no_telepon' => $supir->no_telepon,
+            'status' => $supir->status,
+        ];
+    }
+
     public function nonaktifkanSupir(User $actor, User $supir, ?string $alasan = null): User
     {
-        if ($this->supirPunyaRiwayat($supir)) {
-            $lama = [
-                'nama' => $supir->nama,
-                'username' => $supir->username,
-                'role' => $supir->role,
-                'status' => $supir->status,
-            ];
-            $supir->status = 'nonaktif';
-            $supir->save();
-            $this->auditLogger->catat($actor, 'users', $supir->id_user, 'ubah', $lama, [
-                'nama' => $supir->nama,
-                'username' => $supir->username,
-                'role' => $supir->role,
-                'status' => $supir->status,
-            ], $alasan ?? 'Nonaktifkan (punya riwayat)');
-            // cabut kaitan armada
-            Armada::where('id_supir', $supir->id_user)->update(['id_supir' => null]);
+        return DB::transaction(function () use ($actor, $supir, $alasan) {
+            $lama = $this->mapSupirAudit($supir);
+
+            if ($this->supirPunyaRiwayat($supir)) {
+                $supir->status = 'nonaktif';
+                $supir->save();
+                $this->auditLogger->catat($actor, 'users', $supir->id_user, 'ubah', $lama, $this->mapSupirAudit($supir), $alasan ?? 'Nonaktifkan (punya riwayat)');
+                // cabut kaitan armada
+                Armada::where('id_supir', $supir->id_user)->update(['id_supir' => null]);
+
+                return $supir;
+            }
+
+            $supir->delete();
+            $this->auditLogger->catat($actor, 'users', $supir->id_user, 'hapus', $lama, null, $alasan ?? 'Hapus permanen (tanpa riwayat)');
 
             return $supir;
-        }
-        $supir->delete();
-
-        return $supir;
+        });
     }
 
     private function supirPunyaRiwayat(User $supir): bool
@@ -285,19 +368,25 @@ class DataMasterService
 
     public function nonaktifkanArmada(User $actor, Armada $armada, ?string $alasan = null): Armada
     {
-        if ($this->armadaPunyaRiwayat($armada)) {
+        return DB::transaction(function () use ($actor, $armada, $alasan) {
             $lama = $armada->getAttributes();
-            $armada->status = 'nonaktif';
-            $armada->save();
-            $this->auditLogger->catat($actor, 'armada', $armada->id_armada, 'ubah', $this->mapArmadaAudit($lama), $this->mapArmadaAudit($armada->getAttributes()), $alasan ?? 'Nonaktifkan (punya riwayat)');
-            $armada->id_supir = null;
-            $armada->save();
+
+            if ($this->armadaPunyaRiwayat($armada)) {
+                $armada->status = 'nonaktif';
+                // Lepas kaitan supir sebelum menyimpan agar data_baru pada audit
+                // sudah mencerminkan kondisi tersimpan.
+                $armada->id_supir = null;
+                $armada->save();
+                $this->auditLogger->catat($actor, 'armada', $armada->id_armada, 'ubah', $this->mapArmadaAudit($lama), $this->mapArmadaAudit($armada->getAttributes()), $alasan ?? 'Nonaktifkan (punya riwayat)');
+
+                return $armada;
+            }
+
+            $armada->delete();
+            $this->auditLogger->catat($actor, 'armada', $armada->id_armada, 'hapus', $this->mapArmadaAudit($lama), null, $alasan ?? 'Hapus permanen (tanpa riwayat)');
 
             return $armada;
-        }
-        $armada->delete();
-
-        return $armada;
+        });
     }
 
     private function armadaPunyaRiwayat(Armada $armada): bool

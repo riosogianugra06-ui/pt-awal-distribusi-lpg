@@ -27,7 +27,11 @@ class SecurityHeaders
             "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
         );
 
-        if (app()->environment('production') && $request->isSecure()) {
+        // HSTS hanya di produksi. Selain request TLS langsung, APP_URL https
+        // dijadikan cadangan agar tetap aktif saat TLS diakhiri proksi.
+        $https = $request->isSecure() || str_starts_with((string) config('app.url'), 'https://');
+
+        if (app()->environment('production') && $https) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
         }
 

@@ -46,6 +46,9 @@
     var sedangMemuat = false;
     var pernahBerubah = false;
     var timerPratinjau = null;
+    // Nomor urut permintaan pratinjau: hanya jawaban permintaan terakhir yang dipakai,
+    // agar jawaban lama yang datang terlambat tidak menimpa hasil terbaru.
+    var nomorPratinjau = 0;
 
     function formatAngka(angka) {
         return Number(angka || 0).toLocaleString('id-ID');
@@ -273,6 +276,7 @@
         if (!data.hitungUrl) return;
 
         if (!adaPilihan()) {
+            nomorPratinjau++; // abaikan jawaban permintaan sebelumnya
             sedangMemuat = false;
             perbaruiTombolSimpan();
             tampilkanPesanTanpaPilihan();
@@ -281,6 +285,8 @@
 
         sedangMemuat = true;
         perbaruiTombolSimpan();
+
+        var nomor = ++nomorPratinjau;
 
         fetch(data.hitungUrl, {
             method: 'POST',
@@ -296,12 +302,15 @@
                 return json;
             });
         }).then(function (json) {
+            if (nomor !== nomorPratinjau) return;
             terapkanPratinjau(json || {});
             if (pesanSukses) tampilkanPesan('ok', pesanSukses);
             else if (pesan) pesan.textContent = '';
         }).catch(function (galat) {
+            if (nomor !== nomorPratinjau) return;
             tampilkanPesan('bad', galat.message || 'Gagal menghitung pratinjau. Coba lagi.');
         }).finally(function () {
+            if (nomor !== nomorPratinjau) return;
             sedangMemuat = false;
             perbaruiTombolSimpan();
         });

@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\WhatsApp\FonnteGateway;
 use App\Services\WhatsApp\LogGateway;
 use App\Services\WhatsApp\NotifikasiWaService;
+use App\Services\WhatsApp\PemicuAntreanWa;
 use App\Services\WhatsApp\PesanTemplate;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -197,6 +198,46 @@ class NotifikasiWaTest extends TestCase
         $this->assertStringNotContainsString('token-rahasia-xyz', $tersimpan);
     }
 
+    public function test_kirim_menjalankan_worker_latar_belakang(): void
+    {
+        Queue::fake();
+
+        $this->mock(PemicuAntreanWa::class, static function ($mock): void {
+            $mock->shouldReceive('jalankan')->once()->andReturn(true);
+        });
+
+        $r = $this->buatRute(['no_wa' => '081234567890']);
+
+        $hasil = app(NotifikasiWaService::class)->kirim(
+            $this->admin,
+            '2026-11-18',
+            (int) $r['armada']->id_armada
+        );
+
+        $this->assertSame(1, $hasil['jumlah']);
+    }
+
+    public function test_tombol_kirim_tetap_menjalankan_worker_saat_semua_masih_menunggu(): void
+    {
+        Queue::fake();
+
+        $r = $this->buatRute(['no_wa' => '081234567890']);
+        $this->buatNotifikasi($r['jadwal'], 'menunggu');
+
+        $this->mock(PemicuAntreanWa::class, static function ($mock): void {
+            $mock->shouldReceive('jalankan')->once()->andReturn(true);
+        });
+
+        $hasil = app(NotifikasiWaService::class)->kirim(
+            $this->admin,
+            '2026-11-18',
+            (int) $r['armada']->id_armada
+        );
+
+        $this->assertSame(0, $hasil['jumlah']);
+        $this->assertSame(1, $hasil['dilewati']);
+    }
+
     /**
      * @return array<string, array{string}>
      */
@@ -297,6 +338,57 @@ class NotifikasiWaTest extends TestCase
         $this->assertSame('gagal', $audit->data_lama['status_kirim']);
         $this->assertSame('menunggu', $audit->data_baru['status_kirim']);
         $this->assertSame('Kirim ulang notifikasi WhatsApp.', $audit->alasan);
+    }
+
+    public function test_menunggu_terlalu_lama_bisa_dikirim_ulang_manual(): void
+    {
+        $r = $this->buatRute();
+        $notif = $this->buatNotifikasi($r['jadwal'], 'menunggu', null, 1);
+
+        // Simulasikan worker antrean yang tidak pernah memproses baris ini.
+        DB::table('notifikasi_wa')->where('id_notif', $notif->id_notif)->update([
+            'updated_at' => now()->subMinutes(NotifikasiWa::MENIT_BATAS_MENUNGGU + 5),
+        ]);
+
+        $notif->refresh();
+        $this->assertTrue($notif->bisaKirimUlang());
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.notifikasi.ulang', [
+                'tanggal' => '2026-11-18',
+                'notif' => $notif->id_notif,
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $notif->refresh();
+        $this->assertSame('terkirim', $notif->status_kirim);
+
+        $audit = AuditLog::query()
+            ->where('tabel_terkait', 'notifikasi_wa')
+            ->where('aksi', 'ubah')
+            ->firstOrFail();
+
+        $this->assertSame('menunggu', $audit->data_lama['status_kirim']);
+        $this->assertSame('menunggu', $audit->data_baru['status_kirim']);
+    }
+
+    public function test_menunggu_baru_belum_bisa_dikirim_ulang(): void
+    {
+        $r = $this->buatRute();
+        $notif = $this->buatNotifikasi($r['jadwal'], 'menunggu', null, 0);
+
+        $this->assertFalse($notif->bisaKirimUlang());
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.jadwal.notifikasi.ulang', [
+                'tanggal' => '2026-11-18',
+                'notif' => $notif->id_notif,
+            ]))
+            ->assertSessionHasErrors('jadwal');
+
+        $notif->refresh();
+        $this->assertSame('menunggu', $notif->status_kirim);
+        $this->assertSame(0, (int) $notif->percobaan);
     }
 
     public function test_menekan_tombol_kirim_dua_kali_tidak_membuat_notifikasi_ganda(): void

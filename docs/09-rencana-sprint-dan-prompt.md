@@ -401,6 +401,14 @@ Prasyarat: Prompt 2.8 (rute otomatis) selesai dan di-commit.
 
 ### Prompt 3.1 — Notifikasi WhatsApp
 
+Status: ✅ selesai untuk mode manual `wa.me` dan mode otomatis gateway.
+
+Implementasi yang sudah tersedia:
+- Mode `manual`: menyiapkan antrean tanpa menjalankan job/gateway.
+- Admin membuka tautan `https://wa.me/...`, mengirim pesan dari WhatsApp, lalu menandai satuan atau semua sebagai terkirim.
+- Mode manual tidak menampilkan dan menolak fitur kirim ulang.
+- Pengujian mode manual berada di `tests/Feature/ManualWaTest.php`.
+
 ```text
 Prompt 3.1 — Notifikasi WhatsApp jadwal pengiriman. Baca AGENTS.md dan docs/08-notifikasi-whatsapp.md SELURUHNYA,
 serta JadwalRuteService (rute sekarang dibuat otomatis dari pembagian kuota). Jangan ubah migrasi.

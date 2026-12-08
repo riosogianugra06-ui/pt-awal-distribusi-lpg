@@ -19,9 +19,12 @@
         <div class="login" style="text-align:center">
             <h2>@yield('judul')</h2>
             <p>@yield('pesan')</p>
-            <a class="btn" href="{{ url('/') }}">Kembali ke Ringkasan</a>
+            @section('tombol')
+                <a class="btn" href="{{ url('/') }}">Kembali ke Ringkasan</a>
+            @show
         </div>
     </div>
 </div>
+@yield('skrip')
 </body>
 </html>

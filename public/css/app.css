@@ -220,3 +220,44 @@ tr.baris-total td{background:var(--head);font-weight:600;border-top:2px solid va
 @media(max-width:1100px){.ringkasan-langkah{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:860px){.ringkasan-langkah{grid-template-columns:repeat(2,minmax(0,1fr))}.ringkasan-bawah{grid-template-columns:1fr}.ringkasan-tanggal{text-align:left}}
 @media(max-width:480px){.ringkasan-langkah{grid-template-columns:1fr}}
+/* Halaman supir: 360 px penuh di ponsel, panel lebar dan dua kolom di laptop.
+   Markup memakai .phonewrap-supir agar halaman peran lain tidak ikut berubah. */
+.phonewrap-supir{width:100%}
+.phonewrap-supir .info-armada{padding-bottom:6px}
+.phonewrap-supir .daftar-kunjungan{padding:0 14px 14px}
+.phonewrap-supir .daftar-kunjungan .item{margin-bottom:10px}
+.phonewrap-supir .daftar-kunjungan .item:last-child{margin-bottom:0}
+.phonewrap-supir .item-kuota,
+.phonewrap-supir .item-status{margin-top:6px}
+.phonewrap-supir .btn-blok{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px}
+.phonewrap-supir .btn-blok-garis{margin-top:8px}
+.phonewrap-supir .pesan-kosong{margin:0;padding:14px}
+.phonewrap-supir .judul-pangkalan{display:block;font-size:17px}
+.phonewrap-supir .detail-isi{display:block}
+.phonewrap-supir .detail-info .pb,
+.phonewrap-supir .detail-aksi .pb{padding:14px}
+@media(max-width:480px){
+  .phonewrap-supir{padding-bottom:max(0px,env(safe-area-inset-bottom))}
+}
+@media(min-width:720px){
+  .phonewrap-supir{padding:26px 24px 48px;align-items:flex-start}
+  .phonewrap-supir .phone{width:100%;max-width:900px;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(23,55,94,.08)}
+  .phonewrap-supir .phone .ph{text-align:left;padding:18px 24px;font-size:19px}
+  .phonewrap-supir .phone .pb{padding:18px 24px}
+  .phonewrap-supir .info-armada{padding-bottom:4px}
+  .phonewrap-supir .daftar-kunjungan{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:8px 24px 24px}
+  .phonewrap-supir .daftar-kunjungan .item{margin-bottom:0;display:flex;flex-direction:column;padding:16px}
+  .phonewrap-supir .daftar-kunjungan .item .btn-blok{margin-top:auto}
+  .phonewrap-supir .daftar-kunjungan .item-status{margin-top:auto;padding-top:8px}
+  .phonewrap-supir .pesan-kosong{padding:8px 24px 24px}
+}
+@media(min-width:861px){
+  .halaman-supir .main{margin-left:auto;margin-right:auto}
+}
+@media(min-width:900px){
+  .phonewrap-supir .phone-supir-detail{max-width:980px}
+  .phonewrap-supir .detail-isi{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:0 28px;padding:8px 24px 24px;align-items:start}
+  .phonewrap-supir .detail-info .pb,
+  .phonewrap-supir .detail-aksi .pb{padding:12px 0}
+  .phonewrap-supir .detail-aksi{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:6px 18px}
+}

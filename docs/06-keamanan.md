@@ -49,6 +49,10 @@ setiap route wajib dilindungi middleware.
 - Setelah berhasil: `$request->session()->regenerate()`, isi `last_login_at`.
 - Logout: `Auth::logout()`, `invalidate()`, `regenerateToken()`.
 - **Rate limiting**: `RateLimiter::for('login', fn ($r) => Limit::perMinute(5)->by(strtolower($r->input('username')).'|'.$r->ip()))`.
+  Setelah 5 kali gagal, percobaan ke-6 → 429 dengan halaman **"429 — Terlalu Banyak Permintaan"**;
+  jeda ditampilkan **61 detik** dan menurun otomatis (cookie `login_throttle_sampai` + `public/js/throttle-countdown.js`).
+  Hitung mundur hanya muncul setelah respons 429 (percobaan ke-6) — satu sampai lima kali salah sandi tetap memakai pesan generik.
+  Bila pengguna kembali ke `/login` sebelum jeda habis, formulir menampilkan sisa waktu dan tombol Masuk dinonaktifkan sampai habis.
 - Kata sandi: bcrypt (cast `'password' => 'hashed'`), minimal 8 karakter, ganti sandi wajib memasukkan sandi lama.
 - Sesi: `SESSION_DRIVER=database`, `SESSION_ENCRYPT=true`, produksi `SESSION_SECURE_COOKIE=true`, `http_only`, `same_site=lax`.
 - Semua form memakai `@csrf`; tidak ada route pengubah data dengan method GET.
@@ -59,6 +63,9 @@ setiap route wajib dilindungi middleware.
 
 Setiap tambah/ubah/hapus pada: `surat_alokasi`, `sa_harian`, `kuota_harian`, `jadwal_rute`, `realisasi`, `pengalihan`,
 serta perubahan `pangkalan.indeks`, `pangkalan.frekuensi_kirim`, `pangkalan.pangkalan_besar`, dan `users.role/status`.
+Penghapusan permanen data master (`pangkalan`, `users` berperan supir, `armada`) juga dicatat sebagai aksi `hapus`.
+Untuk pangkalan, seluruh baris terkait (`kuota_harian`, `jadwal_rute`, `realisasi`, `pengalihan`, `notifikasi_wa`,
+`indeks_bulanan`, `pengambilan_historis`) dihapus mengikuti urutan FK dan masing-masing dicatat sebagai aksi `hapus`.
 
 Isi baris: pengguna, waktu, tabel, id record, aksi, nilai lama, nilai baru, alasan, IP.
 
@@ -177,8 +184,11 @@ Strict-Transport-Security: max-age=31536000   (hanya bila produksi + HTTPS)
 
 Konsekuensi CSP: **tidak ada `<script>` inline dan tidak ada atribut `onclick`**. Semua JS di `public/js/*.js`.
 
-Produksi: `URL::forceScheme('https')` bila `APP_ENV=production`, `APP_DEBUG=false`, halaman error 403/404/419/429/500
-berbahasa Indonesia tanpa detail teknis.
+Produksi: `URL::forceScheme('https')` bila `APP_ENV=production` (diterapkan di `AppServiceProvider::boot`),
+`APP_DEBUG=false`, halaman error 403/404/419/429/500 berbahasa Indonesia tanpa detail teknis.
+
+Bila aplikasi berada di balik Cloudflare/load balancer, isi `TRUSTED_PROXIES` (daftar IP/CIDR dipisah koma,
+tanpa `*`) agar IP pengguna untuk rate limit dan status HTTPS terbaca benar.
 
 ## 6. Checklist keamanan sebelum go-live
 

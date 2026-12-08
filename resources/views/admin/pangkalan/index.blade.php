@@ -187,7 +187,7 @@
                             @if ($indeksItem === null || $indeksItem->indeks === null)
                                 <span class="mute">Belum ada</span>
                             @else
-                                {{ number_format((float) $indeksItem->indeks, 6, ',', '.') }}
+                                <span data-indeks-terbaru>{{ number_format((float) $indeksItem->indeks, 6, ',', '.') }}</span>
                                 <div><small class="mute">{{ $indeksItem->bulan->translatedFormat('M Y') }}</small></div>
                             @endif
                         </td>
@@ -215,7 +215,7 @@
                             <a class="link" href="{{ $urlUbah($item) }}">Ubah</a>
                             <form method="POST" action="{{ route('admin.pangkalan.destroy', $item) }}"
                                 style="display:inline"
-                                data-konfirmasi="Hapus {{ $item->nama_pangkalan }}? Data yang punya riwayat akan dinonaktifkan.">
+                                data-konfirmasi="Hapus permanen {{ $item->nama_pangkalan }}? Seluruh riwayat kuota, jadwal, realisasi, pengalihan, notifikasi, indeks, dan pengambilan historis pangkalan ini ikut terhapus dan tidak bisa dikembalikan.">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="link red">Hapus</button>

@@ -22,8 +22,8 @@ use InvalidArgumentException;
 /**
  * Penjadwalan rute harian (US-05, docs/07-antarmuka.md bagian 06).
  *
- * Rute dibentuk otomatis dari pembagian kuota. Pengiriman WhatsApp dilakukan
- * lewat queue dengan membuat baris notifikasi_wa terlebih dahulu.
+ * Rute dibentuk otomatis dari pembagian kuota. Bila `whatsapp.mode=manual`
+ * admin mengirim lewat tautan wa.me; bila `otomatis` pesan dikirim queue.
  */
 class JadwalRuteController extends Controller
 {
@@ -72,12 +72,13 @@ class JadwalRuteController extends Controller
                 (int) $jadwal->id_jadwal => [
                     'notif' => $notif,
                     'kuota_berubah' => $this->notifikasi->kuotaBerubahSetelah($jadwal, $notif),
+                    'bisa_kirim_ulang' => $notif?->bisaKirimUlang() ?? false,
                 ],
             ];
         })->all();
 
         $dataHalaman = [
-            'statusUrl' => $pilihanArmada === null
+            'statusUrl' => $pilihanArmada === null || $this->notifikasi->modeManual()
                 ? null
                 : route('admin.jadwal.status', [
                     'tanggal' => $tanggal,
@@ -86,7 +87,12 @@ class JadwalRuteController extends Controller
             'adaMenunggu' => $rute->contains(
                 static fn (JadwalRute $jadwal) => $jadwal->notifikasiWa->first()?->status_kirim === 'menunggu'
             ),
+            'antrianUrl' => $this->notifikasi->modeManual()
+                ? route('admin.jadwal.antrian', ['tanggal' => $tanggal])
+                : null,
         ];
+
+        $modeManual = $this->notifikasi->modeManual();
 
         return view('admin.jadwal.index', compact(
             'opsiTanggal',
@@ -97,6 +103,7 @@ class JadwalRuteController extends Controller
             'belumTerjadwal',
             'infoNotifikasi',
             'dataHalaman',
+            'modeManual',
         ));
     }
 
@@ -190,6 +197,12 @@ class JadwalRuteController extends Controller
             (int) $data['id_armada']
         );
 
+        if ($this->notifikasi->modeManual()) {
+            return redirect()
+                ->route('admin.jadwal.antrian', ['tanggal' => $tgl])
+                ->with('status', $this->pesanSiapKirim($hasil));
+        }
+
         return redirect()
             ->route('admin.jadwal.index', [
                 'tanggal' => $tgl,
@@ -210,6 +223,12 @@ class JadwalRuteController extends Controller
         }
 
         $hasil = $this->notifikasi->kirimSemua($request->user(), $tgl);
+
+        if ($this->notifikasi->modeManual()) {
+            return redirect()
+                ->route('admin.jadwal.antrian', ['tanggal' => $tgl])
+                ->with('status', $this->pesanSiapKirim($hasil));
+        }
 
         return redirect()
             ->route('admin.jadwal.index', ['tanggal' => $tgl])
@@ -261,6 +280,88 @@ class JadwalRuteController extends Controller
         ]);
     }
 
+    /**
+     * Halaman antrian pengiriman WhatsApp manual (tautan wa.me).
+     */
+    public function antrianWa(string $tanggal): View|RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+
+        if ($tgl === null) {
+            abort(404);
+        }
+
+        if (! $this->notifikasi->modeManual()) {
+            return redirect()
+                ->route('admin.jadwal.index', ['tanggal' => $tgl])
+                ->with('status', 'Halaman antrian WhatsApp hanya dipakai pada mode manual (WA_MODE=manual).');
+        }
+
+        return view('admin.jadwal.antrian', [
+            'tanggal' => $tgl,
+            'antrian' => $this->notifikasi->antrianTanggal($tgl),
+        ]);
+    }
+
+    /**
+     * Tandai satu notifikasi jadwal sebagai sudah dikirim lewat WhatsApp.
+     */
+    public function tandaiTerkirim(Request $request, string $tanggal, NotifikasiWa $notif): RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+        $jadwal = $notif->jadwalRute;
+
+        if (
+            $tgl === null
+            || $notif->jenis_notif !== 'jadwal'
+            || $jadwal === null
+            || $jadwal->tanggal->toDateString() !== $tgl
+        ) {
+            abort(404);
+        }
+
+        if (! $this->notifikasi->modeManual()) {
+            return back()->withErrors([
+                'jadwal' => 'Tandai terkirim hanya tersedia pada mode WhatsApp manual.',
+            ]);
+        }
+
+        $this->notifikasi->tandaiTerkirim($request->user(), $notif);
+
+        return redirect()
+            ->route('admin.jadwal.antrian', ['tanggal' => $tgl])
+            ->with(
+                'status',
+                'Notifikasi '.($notif->pangkalan?->kode_pangkalan ?? 'pangkalan').' ditandai terkirim.'
+            );
+    }
+
+    /**
+     * Tandai semua notifikasi pada satu tanggal sebagai sudah dikirim.
+     */
+    public function tandaiSemuaTerkirim(Request $request, string $tanggal): RedirectResponse
+    {
+        $tgl = $this->tanggalValid($tanggal);
+
+        if ($tgl === null) {
+            abort(404);
+        }
+
+        if (! $this->notifikasi->modeManual()) {
+            return back()->withErrors([
+                'jadwal' => 'Tandai semua hanya tersedia pada mode WhatsApp manual.',
+            ]);
+        }
+
+        $jumlah = $this->notifikasi->tandaiSemuaTerkirim($request->user(), $tgl);
+
+        return redirect()
+            ->route('admin.jadwal.antrian', ['tanggal' => $tgl])
+            ->with('status', $jumlah === 0
+                ? 'Semua notifikasi pada tanggal ini sudah berstatus terkirim.'
+                : $jumlah.' notifikasi ditandai terkirim.');
+    }
+
     public function hapus(Request $request, string $tanggal, JadwalRute $jadwal): RedirectResponse
     {
         $tgl = $this->tanggalValid($tanggal);
@@ -290,11 +391,41 @@ class JadwalRuteController extends Controller
     }
 
     /**
+     * Pesan setelah antrian manual dibuat (mode wa.me).
+     *
+     * @param  array{jumlah: int, dilewati: int, peringatan: array<int, string>}  $hasil
+     */
+    private function pesanSiapKirim(array $hasil): string
+    {
+        if ($hasil['jumlah'] === 0) {
+            $pesan = 'Tidak ada pesan baru; antrian yang sudah ada tetap bisa dikirim';
+        } else {
+            $pesan = $hasil['jumlah'].' pesan siap dikirim lewat WhatsApp';
+        }
+
+        if ($hasil['dilewati'] > 0) {
+            $pesan .= '; '.$hasil['dilewati'].' dilewati karena sudah terkirim atau belum berubah';
+        }
+
+        $pesan .= '. Klik Buka WhatsApp, kirim pesannya, lalu tekan Tandai terkirim.';
+
+        if ($hasil['peringatan'] !== []) {
+            $pesan .= ' '.implode(' ', $hasil['peringatan']);
+        }
+
+        return $pesan;
+    }
+
+    /**
      * @param  array{jumlah: int, dilewati: int, peringatan: array<int, string>}  $hasil
      */
     private function pesanKirim(array $hasil): string
     {
-        $pesan = 'Notifikasi WhatsApp diantrekan untuk '.$hasil['jumlah'].' jadwal';
+        if ($hasil['jumlah'] === 0) {
+            $pesan = 'Tidak ada notifikasi baru; antrean yang masih menunggu tetap diproses';
+        } else {
+            $pesan = 'Notifikasi WhatsApp diantrekan dan langsung diproses untuk '.$hasil['jumlah'].' jadwal';
+        }
 
         if ($hasil['dilewati'] > 0) {
             $pesan .= '; '.$hasil['dilewati'].' dilewati karena sudah terkirim atau sedang menunggu';
