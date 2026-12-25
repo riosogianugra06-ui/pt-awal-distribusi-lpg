@@ -87,19 +87,19 @@ class SesServiceTest extends TestCase
 
         $mapePerAlpha = [];
         foreach ($grid['rows'] as $baris) {
-            $mapePerAlpha[$baris['alpha']] = $this->desimal($baris['mape'], 4);
+            $mapePerAlpha[(string) $baris['alpha']] = $this->desimal($baris['mape'], 4);
         }
 
         $this->assertSame([
-            0.1 => 3.5392,
-            0.2 => 3.5537,
-            0.3 => 3.5585,
-            0.4 => 3.8133,
-            0.5 => 4.1042,
-            0.6 => 4.4181,
-            0.7 => 4.7595,
-            0.8 => 5.1355,
-            0.9 => 5.5554,
+            '0.1' => 3.5392,
+            '0.2' => 3.5537,
+            '0.3' => 3.5585,
+            '0.4' => 3.8133,
+            '0.5' => 4.1042,
+            '0.6' => 4.4181,
+            '0.7' => 4.7595,
+            '0.8' => 5.1355,
+            '0.9' => 5.5554,
         ], $mapePerAlpha);
 
         $this->assertEqualsWithDelta(0.1, $grid['terbaik']['alpha'], 1e-9);
